@@ -1,0 +1,163 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Angithi backend, first deploy (docs/09, hw_integration_guide): readings/rooms/alerts tables,
+  ingest Lambda + IoT Rule, REST API (/config, /rooms, /rooms/{id}/readings, POST /readings).
+  NOT here yet: photo, workflow, notify. The device IoT policy (angithi-wokwi-policy) is created
+  by hand with tools/iot_provision.sh, deliberately NOT in this template.
+
+Parameters:
+  DemoMode: {Type: String, Default: 'true', AllowedValues: ['true', 'false']}
+  NotifyEnabled: {Type: String, Default: 'false', AllowedValues: ['true', 'false']}
+  ThWarn: {Type: Number, Default: 35}
+  ThDanger: {Type: Number, Default: 100}
+  ThCritical: {Type: Number, Default: 200}
+
+Globals:
+  Function:
+    Runtime: python3.12
+    MemorySize: 256
+    Timeout: 30
+    CodeUri: ../backend/
+    Environment:
+      Variables:
+        TH_WARN: !Ref ThWarn
+        TH_DANGER: !Ref ThDanger
+        TH_CRITICAL: !Ref ThCritical
+        DEMO_MODE: !Ref DemoMode
+        NOTIFY_ENABLED: !Ref NotifyEnabled
+        TABLE_READINGS: !Ref ReadingsTable
+        TABLE_ROOMS: !Ref RoomsTable
+        TABLE_ALERTS: !Ref AlertsTable
+
+Resources:
+  ReadingsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: angithi-readings
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: deviceId, AttributeType: S}
+        - {AttributeName: ts, AttributeType: N}
+      KeySchema:
+        - {AttributeName: deviceId, KeyType: HASH}
+        - {AttributeName: ts, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+
+  RoomsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: angithi-rooms
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: deviceId, AttributeType: S}
+      KeySchema:
+        - {AttributeName: deviceId, KeyType: HASH}
+
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: angithi-alerts
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: alertId, AttributeType: S}
+        - {AttributeName: deviceId, AttributeType: S}
+        - {AttributeName: createdAt, AttributeType: S}
+      KeySchema:
+        - {AttributeName: alertId, KeyType: HASH}
+      GlobalSecondaryIndexes:
+        - IndexName: byDevice
+          KeySchema:
+            - {AttributeName: deviceId, KeyType: HASH}
+            - {AttributeName: createdAt, KeyType: RANGE}
+          Projection: {ProjectionType: ALL}
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: angithi-ingest
+      Handler: ingest_handler.handler
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt RoomsTable.Arn
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt ReadingsTable.Arn
+
+  IngestInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref IngestFunction
+      Action: lambda:InvokeFunction
+      Principal: iot.amazonaws.com
+      SourceArn: !GetAtt TelemetryRule.Arn
+      SourceAccount: !Ref AWS::AccountId
+
+  TelemetryRule:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      RuleName: angithi_telemetry_rule
+      TopicRulePayload:
+        AwsIotSqlVersion: '2016-03-23'
+        RuleDisabled: false
+        Sql: "SELECT *, topic(2) AS topicDeviceId FROM 'angithi/+/telemetry'"
+        Actions:
+          - Lambda:
+              FunctionArn: !GetAtt IngestFunction.Arn
+
+  ApiGateway:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowOrigin: "'*'"
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type'"
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'Content-Type'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'Content-Type'"
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: angithi-api
+      Handler: api_handler.handler
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:Scan]
+              Resource: !GetAtt RoomsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:Query]
+              Resource: !GetAtt ReadingsTable.Arn
+      Events:
+        Config:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: /config, Method: GET}
+        Rooms:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: /rooms, Method: GET}
+        Readings:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: '/rooms/{deviceId}/readings', Method: GET}
+        PostReading:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: /readings, Method: POST}
+
+Outputs:
+  ApiBaseUrl:
+    Value: !Sub https://${ApiGateway}.execute-api.${AWS::Region}.amazonaws.com/prod
+  RulesTarget:
+    Value: !GetAtt IngestFunction.Arn
