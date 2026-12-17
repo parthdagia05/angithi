@@ -1,14 +1,14 @@
 """The ONE ingest path (CLAUDE.md rule 5). IoT Rule and POST /readings both call process_reading.
 
-Scope of this first deploy: validate -> store reading -> compute status -> update room.
-Alert creation / Step Functions start (docs/05 §3 step 5) is added with the workflow (B4)."""
+validate -> store reading -> compute status -> update room -> (danger) create alert if none + start workflow."""
 import os
 import time
 from decimal import Decimal
 
 import boto3
 
-from common.constants import MAX_CO_PPM, READING_TTL_SEC, TS_SANE_WINDOW_SEC, status_for
+from common import alerts
+from common.constants import MAX_CO_PPM, READING_TTL_SEC, TS_SANE_WINDOW_SEC, status_for, thresholds
 
 _ddb = None
 
@@ -66,7 +66,8 @@ def _dec(v):
 def process_reading(device_id, ts, co_ppm, temp_c=None, humidity=None, source="sensor") -> dict:
     r = validate_reading(device_id, ts, co_ppm, temp_c, humidity, source)
     rooms = _db().Table(os.environ["TABLE_ROOMS"])
-    if "Item" not in rooms.get_item(Key={"deviceId": r["deviceId"]}):
+    room = rooms.get_item(Key={"deviceId": r["deviceId"]}).get("Item")
+    if room is None:
         raise IngestError("unknown_device", f"unknown deviceId {r['deviceId']}")
 
     status = status_for(r["co_ppm"])
@@ -80,7 +81,10 @@ def process_reading(device_id, ts, co_ppm, temp_c=None, humidity=None, source="s
     _db().Table(os.environ["TABLE_READINGS"]).put_item(Item=item)
 
     _update_room(rooms, r, status)
-    return {"status": status, "alertId": None}
+    alert_id = None
+    if r["co_ppm"] >= thresholds()["danger"]:  # danger or critical: one active alert per room (dedup inside)
+        alert_id = alerts.create_alert_if_none(r["deviceId"], "sensor", r["co_ppm"], room.get("name", r["deviceId"]))
+    return {"status": status, "alertId": alert_id}
 
 
 def _update_room(rooms, r: dict, status: str) -> None:

@@ -17,11 +17,24 @@ The device policy only allows `iot:Connect` with client id = Thing name, and `io
 `angithi/<ThingName>/telemetry`. A device cannot publish for another room.
 (Name note: `docs/04` calls it `angithi-device-policy`; agreed name for this setup is `angithi-wokwi-policy`.)
 
-## Deployed now (first deploy)
-Tables `angithi-readings/rooms/alerts`, ingest Lambda + IoT Rule, API: `GET /config`, `GET /rooms`,
-`GET /rooms/{deviceId}/readings?minutes=30`, `POST /readings` (always stored as `source:"simulator"`).
-**Not yet:** alerts / Step Functions workflow, notifications, photo + Bedrock + Polly, `GET /alerts*`.
-Danger readings are stored and shown, but **no alert is created yet** (`alertId` is always `null`).
+## Deployed now
+Tables `angithi-readings/rooms/alerts`, ingest Lambda + IoT Rule, media bucket, SNS topic `angithi-alerts-email`,
+Step Functions `angithi-escalation` (+ 5 workflow Lambdas), API:
+`GET /config`, `GET /rooms`, `GET /rooms/{deviceId}/readings?minutes=30`, `POST /readings` (always `source:"simulator"`),
+`GET /alerts?deviceId=&limit=`, `GET /alerts/{id}`, `POST /alerts/{id}/ack {"by":"Mom"}`.
+
+Reading >= danger (100 ppm) → one alert per room (dedup) → Step 1 Hindi warning (Polly Kajal, mp3 in S3, `audioUrl` in the
+alert) → wait → resolved? (acked, or latest reading < warn) → Step 2 family → wait → resolved? → Step 3 emergency → close.
+Demo waits are 15 s / 15 s (`DemoMode=true`).
+
+**Notifications are OFF** (`NotifyEnabled=false`). With it off, Steps 2/3 are recorded as
+`{"channel":"disabled","ok":false,"note":"NOTIFY_ENABLED=false, nothing was sent"}`: they are never shown as sent.
+The Telegram / SNS-SMS / email code paths exist but have **not been tested against real services**.
+To enable: store `/angithi/telegram_token` in SSM, put chat ids / phones on the room rows (`tools/seed.py` env vars),
+confirm an email subscription on the SNS topic, then `sam deploy --parameter-overrides NotifyEnabled=true`.
+
+**Not yet:** photo upload + Bedrock analysis (`/photo-upload-url`, `/analyze-photo`).
+Stuck alert while testing? `AWS_PROFILE=... python tools/reset.py`.
 
 ## Device credentials (Shreya)
 Cert, private key and Root CA are in `~/angithi-certs/room-01/` on the backend owner's machine.

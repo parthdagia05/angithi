@@ -1,4 +1,4 @@
-"""angithi-api: REST routes from contract §2 (this deploy: /config, /rooms, /rooms/{id}/readings, POST /readings)."""
+"""angithi-api: REST routes from contract §2 (/config, /rooms, readings, POST /readings, /alerts*; photo routes not yet)."""
 import json
 import os
 import time
@@ -7,6 +7,7 @@ from decimal import Decimal
 import boto3
 from boto3.dynamodb.conditions import Key
 
+from common import alerts as al
 from common.constants import MAX_READING_POINTS, OFFLINE_AFTER_SEC, thresholds
 from common.ingest import IngestError, process_reading
 
@@ -102,6 +103,38 @@ def post_reading(body: dict):
     return _resp(200, res)
 
 
+def get_alerts(qs: dict):
+    try:
+        limit = max(1, min(int(qs.get("limit", 20)), 100))
+    except ValueError:
+        return _err(400, "bad_request", "limit must be an integer")
+    t = _db().Table(os.environ["TABLE_ALERTS"])
+    if qs.get("deviceId"):
+        items = t.query(IndexName="byDevice", KeyConditionExpression=Key("deviceId").eq(qs["deviceId"]),
+                        ScanIndexForward=False, Limit=limit)["Items"]
+    else:  # tiny table: scan + sort is fine for a hackathon
+        items = sorted(t.scan()["Items"], key=lambda i: i["alertId"], reverse=True)[:limit]
+    return _resp(200, {"alerts": [al.public_alert(i) for i in items]})
+
+
+def get_alert(alert_id: str):
+    item = al.get_alert(alert_id)
+    return _resp(200, al.public_alert(item)) if item else _err(404, "not_found", "alert not found")
+
+
+def ack_alert(alert_id: str, body: dict):
+    by = str(body.get("by") or "unknown").strip()[:40] or "unknown"
+    t = _db().Table(os.environ["TABLE_ALERTS"])
+    try:  # idempotent: only the first ack writes; later acks (or a RESOLVED alert) return it unchanged
+        t.update_item(Key={"alertId": alert_id}, UpdateExpression="SET #s=:a, ackedAt=:t, ackedBy=:b",
+                      ConditionExpression="attribute_exists(alertId) AND NOT #s IN (:a, :r)",
+                      ExpressionAttributeNames={"#s": "status"},
+                      ExpressionAttributeValues={":a": "ACKED", ":r": "RESOLVED", ":t": al.now_iso(), ":b": by})
+    except t.meta.client.exceptions.ConditionalCheckFailedException:
+        pass
+    return get_alert(alert_id)
+
+
 def handler(event, context):
     method, path = event.get("httpMethod"), event.get("resource", "")
     try:
@@ -117,6 +150,16 @@ def handler(event, context):
             except json.JSONDecodeError:
                 return _err(400, "bad_request", "body must be JSON")
             return post_reading(body if isinstance(body, dict) else {})
+        if method == "GET" and path == "/alerts":
+            return get_alerts(event.get("queryStringParameters") or {})
+        if method == "GET" and path == "/alerts/{alertId}":
+            return get_alert(event["pathParameters"]["alertId"])
+        if method == "POST" and path == "/alerts/{alertId}/ack":
+            try:
+                body = json.loads(event.get("body") or "{}")
+            except json.JSONDecodeError:
+                return _err(400, "bad_request", "body must be JSON")
+            return ack_alert(event["pathParameters"]["alertId"], body if isinstance(body, dict) else {})
         return _err(404, "not_found", "route not implemented yet")
     except Exception as e:  # never leak internals
         print(json.dumps({"error": "internal", "type": type(e).__name__, "msg": str(e)}))

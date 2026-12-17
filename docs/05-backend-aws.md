@@ -74,6 +74,10 @@ Make every step **idempotent** (Step Functions can retry). Add `Retry` (2 attemp
 ```
 (Prefer SAM `DefinitionSubstitutions` so ARNs are injected.)
 
+> **Fix to the sketch above (found in testing):** `Step1`, `Step2`, `Step3` need `"ResultPath": null`. Without it the Lambda's
+> return value replaces the state and `Wait3` fails on `$.step3WaitSec`. Every Task also needs `Retry`. The real definition is
+> `infra/workflow.asl.json` and `backend/tests/test_alerts.py::Workflow` guards this.
+
 ## 5. Notify module
 `send(row, who, text)`: loops `NOTIFY_CHANNELS`, returns a list of `{channel, ok, error}`; **never raises**, since a failed SMS must not kill the workflow. Honour `NOTIFY_ENABLED=false` (log only). Record masked destination in `steps`.
 
