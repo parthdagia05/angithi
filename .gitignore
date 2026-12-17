@@ -1,0 +1,21 @@
+# secrets
+firmware/secrets.h
+*.pem
+*.key
+*.crt
+.env
+.env.*
+!.env.example
+samconfig.toml
+# build
+node_modules/
+dist/
+.aws-sam/
+__pycache__/
+.venv/
+*.pyc
+.DS_Store
+build/
+.aws-sam/
+certs/
+__pycache__/

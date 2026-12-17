@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#334155"/></marker>
+    <style>
+      .n{fill:#fff4e5;stroke:#e07b00;stroke-width:1.5}
+      .w{fill:#e8f3ff;stroke:#1d6fb8;stroke-width:1.5}
+      .c{fill:#fff;stroke:#334155;stroke-width:1.5}
+      .e{fill:#eaf7ee;stroke:#1f8a4c;stroke-width:1.5}
+      .r{fill:#fde8e8;stroke:#c0392b;stroke-width:1.5}
+      .t{fill:#0f1b2d;font-size:12px}.s{fill:#475569;font-size:10.5px}
+      .l{stroke:#334155;stroke-width:1.5;fill:none;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect width="960" height="330" fill="#fffaf3"/>
+  <text x="20" y="26" font-size="17" font-weight="bold" fill="#0f1b2d">Escalation workflow (demo waits 15 s · real waits 120 s / 180 s)</text>
+
+  <!-- row 1 -->
+  <rect class="r" x="15" y="60" width="120" height="60" rx="8"/><text x="75" y="86" text-anchor="middle" class="t">Reading ≥ 100 ppm</text><text x="75" y="104" text-anchor="middle" class="s">or photo = high</text>
+  <rect class="n" x="165" y="60" width="140" height="60" rx="8"/><text x="235" y="85" text-anchor="middle" class="t">Step 1</text><text x="235" y="103" text-anchor="middle" class="s">Hindi voice + on-screen alert</text>
+  <rect class="w" x="335" y="60" width="90" height="60" rx="8"/><text x="380" y="88" text-anchor="middle" class="t">Wait</text><text x="380" y="104" text-anchor="middle" class="s">2 min</text>
+  <polygon class="c" points="500,52 560,90 500,128 440,90"/><text x="500" y="87" text-anchor="middle" class="t">Acked or</text><text x="500" y="101" text-anchor="middle" class="t">&lt; 35 ppm?</text>
+  <rect class="n" x="600" y="60" width="140" height="60" rx="8"/><text x="670" y="85" text-anchor="middle" class="t">Step 2</text><text x="670" y="103" text-anchor="middle" class="s">Message family</text>
+  <rect class="w" x="770" y="60" width="90" height="60" rx="8"/><text x="815" y="88" text-anchor="middle" class="t">Wait</text><text x="815" y="104" text-anchor="middle" class="s">3 min</text>
+
+  <!-- row 2 -->
+  <polygon class="c" points="815,170 875,208 815,246 755,208"/><text x="815" y="205" text-anchor="middle" class="t">Acked or</text><text x="815" y="219" text-anchor="middle" class="t">&lt; 35 ppm?</text>
+  <rect class="n" x="545" y="178" width="150" height="60" rx="8"/><text x="620" y="203" text-anchor="middle" class="t">Step 3</text><text x="620" y="221" text-anchor="middle" class="s">Notify neighbour / emergency</text>
+  <rect class="e" x="270" y="250" width="200" height="60" rx="8"/><text x="370" y="275" text-anchor="middle" class="t">Close alert</text><text x="370" y="293" text-anchor="middle" class="s">clear activeAlertId · log everything</text>
+
+  <path class="l" d="M135 90 L165 90"/>
+  <path class="l" d="M305 90 L335 90"/>
+  <path class="l" d="M425 90 L440 90"/>
+  <path class="l" d="M560 90 L600 90"/><text x="570" y="82" class="s">no</text>
+  <path class="l" d="M740 90 L770 90"/>
+  <path class="l" d="M815 120 L815 170"/>
+  <path class="l" d="M755 208 L695 208"/><text x="722" y="200" class="s">no</text>
+  <path class="l" d="M620 238 L470 270"/>
+  <path class="l" d="M500 128 L420 250"/><text x="470" y="180" class="s">yes</text>
+  <path class="l" d="M815 246 L815 280 L470 280"/><text x="830" y="268" class="s">yes</text>
+</svg>
