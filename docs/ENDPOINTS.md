@@ -1,0 +1,46 @@
+# ENDPOINTS: live integration values (no secrets in this file)
+
+Environment: **personal AWS account of the backend owner, region `us-east-1`, stack `angithi`**.
+Temporary: for Shreya's Wokwi → IoT Core test (L1/L2). If the team moves to another account, redo
+`sam deploy` + `tools/iot_provision.sh` there and update this file; firmware only needs new cert + endpoint.
+
+| What | Value |
+|---|---|
+| API base (`VITE_API_BASE`) | `https://xj1zvc6aw0.execute-api.us-east-1.amazonaws.com/prod` |
+| IoT device endpoint (port 8883) | `aewc1ovnsa3u2-ats.iot.us-east-1.amazonaws.com` |
+| Thing name = MQTT client id = `deviceId` | `room-01` (`room-02` is simulator-only, no Thing) |
+| Publish topic | `angithi/room-01/telemetry` (payload: contract §1) |
+| Device policy | `angithi-wokwi-policy` (created by `tools/iot_provision.sh`, **not** in SAM) |
+| IoT Rule | `angithi_telemetry_rule` → Lambda `angithi-ingest` |
+
+The device policy only allows `iot:Connect` with client id = Thing name, and `iot:Publish` on
+`angithi/<ThingName>/telemetry`. A device cannot publish for another room.
+(Name note: `docs/04` calls it `angithi-device-policy`; agreed name for this setup is `angithi-wokwi-policy`.)
+
+## Deployed now (first deploy)
+Tables `angithi-readings/rooms/alerts`, ingest Lambda + IoT Rule, API: `GET /config`, `GET /rooms`,
+`GET /rooms/{deviceId}/readings?minutes=30`, `POST /readings` (always stored as `source:"simulator"`).
+**Not yet:** alerts / Step Functions workflow, notifications, photo + Bedrock + Polly, `GET /alerts*`.
+Danger readings are stored and shown, but **no alert is created yet** (`alertId` is always `null`).
+
+## Device credentials (Shreya)
+Cert, private key and Root CA are in `~/angithi-certs/room-01/` on the backend owner's machine.
+Send them **privately** (never git, never a shared channel, never screenshots). Put them in the
+git-ignored `firmware/secrets.h` (see `docs/04` §6). If a key leaks: deactivate the cert in IoT Core,
+delete it, rerun `tools/iot_provision.sh` after deleting the Thing.
+
+## Verify (anyone, no hardware)
+```bash
+API=https://xj1zvc6aw0.execute-api.us-east-1.amazonaws.com/prod
+curl -s $API/config
+curl -s -X POST $API/readings -H 'content-type: application/json' -d '{"deviceId":"room-02","co_ppm":20}'
+# IoT path (needs AWS creds for the account):
+aws iot-data publish --topic angithi/room-01/telemetry --cli-binary-format raw-in-base64-out \
+  --payload '{"deviceId":"room-01","ts":'$(date +%s)',"co_ppm":42,"source":"simulator"}'
+curl -s "$API/rooms/room-01/readings?minutes=5"
+```
+Milestones: **L1** message visible in IoT Core → MQTT test client (subscribe `angithi/+/telemetry`) ·
+**L2** same reading returned by `/rooms/room-01/readings` · **L3** dashboard with SIMULATED label (frontend).
+
+Rejections to expect: `deviceId` ≠ topic id, unknown device, `co_ppm` outside 0–5000, non-numeric `co_ppm`
+(logged in CloudWatch `/aws/lambda/angithi-ingest`, nothing stored). `ts` = 0 or > 24 h off → server time.
