@@ -1,0 +1,27 @@
+{
+  "Comment": "Angithi escalation (contract §4). Task results are discarded (ResultPath null) so the input waits survive.",
+  "StartAt": "Step1",
+  "States": {
+    "Step1": {"Type": "Task", "Resource": "${WfStep1Arn}", "ResultPath": null, "Next": "Wait2",
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Close"}]},
+    "Wait2": {"Type": "Wait", "SecondsPath": "$.step2WaitSec", "Next": "Check2"},
+    "Check2": {"Type": "Task", "Resource": "${WfCheckArn}", "ResultPath": "$.check", "Next": "Done2?",
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Close"}]},
+    "Done2?": {"Type": "Choice", "Choices": [{"Variable": "$.check.resolved", "BooleanEquals": true, "Next": "Close"}], "Default": "Step2"},
+    "Step2": {"Type": "Task", "Resource": "${WfStep2Arn}", "ResultPath": null, "Next": "Wait3",
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Close"}]},
+    "Wait3": {"Type": "Wait", "SecondsPath": "$.step3WaitSec", "Next": "Check3"},
+    "Check3": {"Type": "Task", "Resource": "${WfCheckArn}", "ResultPath": "$.check", "Next": "Done3?",
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Close"}]},
+    "Done3?": {"Type": "Choice", "Choices": [{"Variable": "$.check.resolved", "BooleanEquals": true, "Next": "Close"}], "Default": "Step3"},
+    "Step3": {"Type": "Task", "Resource": "${WfStep3Arn}", "ResultPath": null, "Next": "Close",
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Close"}]},
+    "Close": {"Type": "Task", "Resource": "${WfCloseArn}", "End": true,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2}]}
+  }
+}

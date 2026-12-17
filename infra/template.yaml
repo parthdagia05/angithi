@@ -3,7 +3,7 @@ Transform: AWS::Serverless-2016-10-31
 Description: >
   Angithi backend, first deploy (docs/09, hw_integration_guide): readings/rooms/alerts tables,
   ingest Lambda + IoT Rule, REST API (/config, /rooms, /rooms/{id}/readings, POST /readings).
-  NOT here yet: photo, workflow, notify. The device IoT policy (angithi-wokwi-policy) is created
+  Also: alert workflow (Step Functions), Polly Hindi warning, notify. NOT here yet: photo/Bedrock. The device IoT policy (angithi-wokwi-policy) is created
   by hand with tools/iot_provision.sh, deliberately NOT in this template.
 
 Parameters:
@@ -12,6 +12,8 @@ Parameters:
   ThWarn: {Type: Number, Default: 35}
   ThDanger: {Type: Number, Default: 100}
   ThCritical: {Type: Number, Default: 200}
+  NotifyChannels: {Type: String, Default: 'telegram,email'}
+  AppUrl: {Type: String, Default: ''}
 
 Globals:
   Function:
@@ -29,6 +31,12 @@ Globals:
         TABLE_READINGS: !Ref ReadingsTable
         TABLE_ROOMS: !Ref RoomsTable
         TABLE_ALERTS: !Ref AlertsTable
+        BUCKET_MEDIA: !Ref MediaBucket
+        TOPIC_EMAIL: !Ref EmailTopic
+        POLLY_VOICE: Kajal
+        POLLY_ENGINE: neural
+        NOTIFY_CHANNELS: !Ref NotifyChannels
+        APP_URL: !Ref AppUrl
 
 Resources:
   ReadingsTable:
@@ -72,11 +80,31 @@ Resources:
             - {AttributeName: createdAt, KeyType: RANGE}
           Projection: {ProjectionType: ALL}
 
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub angithi-media-${AWS::AccountId}-${AWS::Region}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      CorsConfiguration:
+        CorsRules:
+          - {AllowedOrigins: ['*'], AllowedMethods: [PUT, GET], AllowedHeaders: ['*'], MaxAge: 3000}
+      LifecycleConfiguration:
+        Rules:
+          - {Id: expire-7d, Status: Enabled, ExpirationInDays: 7}
+
+  EmailTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: angithi-alerts-email
+
   IngestFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: angithi-ingest
       Handler: ingest_handler.handler
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref EscalationStateMachine
       Policies:
         - Version: '2012-10-17'
           Statement:
@@ -86,6 +114,12 @@ Resources:
             - Effect: Allow
               Action: dynamodb:PutItem
               Resource: !GetAtt ReadingsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+              Resource: !GetAtt AlertsTable.Arn
+            - Effect: Allow
+              Action: states:StartExecution
+              Resource: !Ref EscalationStateMachine
 
   IngestInvokePermission:
     Type: AWS::Lambda::Permission
@@ -133,6 +167,9 @@ Resources:
     Properties:
       FunctionName: angithi-api
       Handler: api_handler.handler
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref EscalationStateMachine
       Policies:
         - Version: '2012-10-17'
           Statement:
@@ -142,6 +179,21 @@ Resources:
             - Effect: Allow
               Action: [dynamodb:PutItem, dynamodb:Query]
               Resource: !GetAtt ReadingsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+              Resource: !GetAtt AlertsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Scan]
+              Resource: !GetAtt AlertsTable.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub '${AlertsTable.Arn}/index/byDevice'
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${MediaBucket.Arn}/audio/*'
+            - Effect: Allow
+              Action: states:StartExecution
+              Resource: !Ref EscalationStateMachine
       Events:
         Config:
           Type: Api
@@ -155,9 +207,103 @@ Resources:
         PostReading:
           Type: Api
           Properties: {RestApiId: !Ref ApiGateway, Path: /readings, Method: POST}
+        Alerts:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: /alerts, Method: GET}
+        AlertOne:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: '/alerts/{alertId}', Method: GET}
+        AlertAck:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: '/alerts/{alertId}/ack', Method: POST}
+
+  WfStep1Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: angithi-wf-step1
+      Handler: wf_handlers.step1
+      Timeout: 60
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:UpdateItem], Resource: !GetAtt AlertsTable.Arn}
+            - {Effect: Allow, Action: [s3:GetObject, s3:PutObject], Resource: !Sub '${MediaBucket.Arn}/audio/*'}
+            - {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt MediaBucket.Arn}
+            - {Effect: Allow, Action: polly:SynthesizeSpeech, Resource: '*'}
+
+  WfCheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: angithi-wf-check
+      Handler: wf_handlers.check
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:UpdateItem], Resource: !GetAtt AlertsTable.Arn}
+            - {Effect: Allow, Action: dynamodb:GetItem, Resource: !GetAtt RoomsTable.Arn}
+
+  WfStep2Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: angithi-wf-step2
+      Handler: wf_handlers.step2
+      Policies: &NotifyPolicies
+        - Version: '2012-10-17'
+          Statement:
+            - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:UpdateItem], Resource: !GetAtt AlertsTable.Arn}
+            - {Effect: Allow, Action: dynamodb:GetItem, Resource: !GetAtt RoomsTable.Arn}
+            - {Effect: Allow, Action: sns:Publish, Resource: !Ref EmailTopic}
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/angithi/telegram_token'}
+        # Direct-to-phone SMS cannot be resource-scoped by AWS (no ARN for a phone number).
+        - Version: '2012-10-17'
+          Statement:
+            - {Effect: Allow, Action: sns:Publish, Resource: '*'}
+
+  WfStep3Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: angithi-wf-step3
+      Handler: wf_handlers.step3
+      Policies: *NotifyPolicies
+
+  WfCloseFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: angithi-wf-close
+      Handler: wf_handlers.close
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:UpdateItem], Resource: !GetAtt AlertsTable.Arn}
+            - {Effect: Allow, Action: dynamodb:UpdateItem, Resource: !GetAtt RoomsTable.Arn}
+
+  EscalationStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: angithi-escalation
+      Type: STANDARD
+      DefinitionUri: workflow.asl.json
+      DefinitionSubstitutions:
+        WfStep1Arn: !GetAtt WfStep1Function.Arn
+        WfCheckArn: !GetAtt WfCheckFunction.Arn
+        WfStep2Arn: !GetAtt WfStep2Function.Arn
+        WfStep3Arn: !GetAtt WfStep3Function.Arn
+        WfCloseArn: !GetAtt WfCloseFunction.Arn
+      Policies:
+        - LambdaInvokePolicy: {FunctionName: !Ref WfStep1Function}
+        - LambdaInvokePolicy: {FunctionName: !Ref WfCheckFunction}
+        - LambdaInvokePolicy: {FunctionName: !Ref WfStep2Function}
+        - LambdaInvokePolicy: {FunctionName: !Ref WfStep3Function}
+        - LambdaInvokePolicy: {FunctionName: !Ref WfCloseFunction}
 
 Outputs:
   ApiBaseUrl:
     Value: !Sub https://${ApiGateway}.execute-api.${AWS::Region}.amazonaws.com/prod
   RulesTarget:
     Value: !GetAtt IngestFunction.Arn
+  BucketName:
+    Value: !Ref MediaBucket
+  StateMachineArn:
+    Value: !Ref EscalationStateMachine
+  EmailTopicArn:
+    Value: !Ref EmailTopic
