@@ -41,6 +41,25 @@ class Notify(unittest.TestCase):
         self.assertEqual(res[0]["channel"], "disabled")
         self.assertNotIn("9999", json.dumps(res))
 
+    def test_smtp_sends_only_to_room_allow_listed_address(self):
+        from unittest import mock
+        env = {"NOTIFY_ENABLED": "true", "NOTIFY_CHANNELS": "email", "EMAIL_PROVIDER": "smtp"}
+        with mock.patch.dict("os.environ", env), mock.patch.object(notify, "_smtp") as smtp:
+            res = notify.send({"deviceId": "room-01", "familyEmail": "mom@example.com"}, "family", "x")
+            smtp.assert_called_once_with("mom@example.com", "x")
+            self.assertTrue(res[0]["ok"])
+            self.assertEqual(res[0]["to"], "m***@example.com")
+            self.assertNotIn("mom@", json.dumps(res))
+
+    def test_smtp_without_contact_is_not_reported_as_sent(self):
+        from unittest import mock
+        env = {"NOTIFY_ENABLED": "true", "NOTIFY_CHANNELS": "email", "EMAIL_PROVIDER": "smtp"}
+        with mock.patch.dict("os.environ", env), mock.patch.object(notify, "_smtp") as smtp:
+            res = notify.send({"deviceId": "room-01"}, "emergency", "x")
+            smtp.assert_not_called()
+            self.assertFalse(res[0]["ok"])
+            self.assertEqual(res[0]["error"], "no_contact")
+
     def test_message_has_room_ppm_and_hindi(self):
         m = notify.build_message("Bedroom", 134.0, "ABC")
         self.assertIn("Bedroom", m)
