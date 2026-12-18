@@ -48,3 +48,16 @@ export function Face({ status, size = 92 }: { status: Status; size?: number }) {
     </svg>
   );
 }
+
+/** Honest status: a room that stopped reporting is shown as offline, never as "safe". */
+export const displayStatus = (r: { status: Status; online: boolean }): Status => (r.online ? r.status : 'offline');
+
+export function useAge() {
+  const { t } = useLang();
+  return (secs: number | null) => {
+    if (secs == null) return '—';
+    if (secs < 90) return `${secs}${t('agoS')}`;
+    if (secs < 5400) return `${Math.round(secs / 60)}${t('agoM')}`;
+    return `${Math.round(secs / 3600)}${t('agoH')}`;
+  };
+}
