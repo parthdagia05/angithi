@@ -33,11 +33,14 @@ The Telegram / SNS-SMS / email code paths exist but have **not been tested again
 To enable: store `/angithi/telegram_token` in SSM, put chat ids / phones on the room rows (`tools/seed.py` env vars),
 confirm an email subscription on the SNS topic, then `sam deploy --parameter-overrides NotifyEnabled=true`.
 
-**Photo check:** `POST /photo-upload-url` then `POST /analyze-photo` are deployed and the plumbing is tested
-(upload, S3, Polly audio, validation, safe fallback). **Bedrock itself is not verified live yet:** this new account
-returns `ValidationException: Operation not allowed` for every Anthropic model (likely free-plan / first-use form).
-Until that is fixed, `/analyze-photo` returns the generic fallback (`risk:"medium"`, `reasoning:"Automatic analysis was unavailable"`).
-Model id is the `BedrockModelId` parameter (default `us.anthropic.claude-haiku-5-5`). Accuracy on real photos is untested.
+**Photo check:** `POST /photo-upload-url` then `POST /analyze-photo`, live and verified with a real model call.
+This AWS account's Bedrock returns `Operation not allowed` (free plan), so the stack runs `AiProvider=gemini`
+(contract v1.1, model `gemini-3.1-flash-lite`, key in SSM `/angithi/gemini_key`, set with `tools/store_gemini_key.sh`).
+Switch back with `sam deploy --parameter-overrides AiProvider=bedrock` once Bedrock works.
+**Gotcha:** `sam deploy` keeps the stack's previous parameter values, so changing a template default does nothing: always
+pass `--parameter-overrides GeminiModel=...`. Verified: non-room image -> `isRoom:false`, no alert. **Not yet verified:**
+accuracy on real room photos (run `python backend/tests/run_photo_eval.py <ApiBaseUrl>` after adding photos, see that file).
+Photos go to Google's Gemini API in this mode; say so in the app/write-up.
 Stuck alert while testing? `AWS_PROFILE=... python tools/reset.py`.
 
 ## Device credentials (Shreya)
