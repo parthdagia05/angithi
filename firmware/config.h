@@ -50,9 +50,15 @@
 #define CONTRACT_MAX_PAYLOAD 512    // contract: payload must be <= 512 bytes
 
 // ---------- Wi-Fi (Wokwi virtual access point) ----------
-static const char* const WIFI_SSID = "Wokwi-GUEST";
-static const char* const WIFI_PASSWORD = "";
-static const int WIFI_CHANNEL = 6;
+// Real hardware: define WIFI_SSID_VALUE / WIFI_PASSWORD_VALUE in secrets.h (git-ignored).
+// Not defined -> Wokwi virtual access point.
+#ifndef WIFI_SSID_VALUE
+  #define WIFI_SSID_VALUE "Wokwi-GUEST"
+  #define WIFI_PASSWORD_VALUE ""
+#endif
+static const char* const WIFI_SSID = WIFI_SSID_VALUE;
+static const char* const WIFI_PASSWORD = WIFI_PASSWORD_VALUE;
+static const int WIFI_CHANNEL = 6;   // used on odd attempts only; even attempts scan all channels
 
 static const unsigned long WIFI_ATTEMPT_TIMEOUT = 20000;
 static const unsigned long WIFI_BACKOFF_START = 2000;
