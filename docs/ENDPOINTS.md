@@ -12,6 +12,8 @@ Temporary: for Shreya's Wokwi → IoT Core test (L1/L2). If the team moves to an
 | Publish topic | `angithi/room-01/telemetry` (payload: contract §1) |
 | Device policy | `angithi-wokwi-policy` (created by `tools/iot_provision.sh`, **not** in SAM) |
 | IoT Rule | `angithi_telemetry_rule` → Lambda `angithi-ingest` |
+| Web dashboard (hosted, HTTPS) | `https://main.d3qmmzhajwrl7l.amplifyapp.com` (Amplify app `ember-watch`, manual deploys) |
+| Redeploy the web app | `AWS_PROFILE=angithi tools/deploy_web.sh` (builds `web/`, needs `web/.env.local` with `VITE_API_BASE`, `VITE_USE_MOCK=false`) |
 
 The device policy only allows `iot:Connect` with client id = Thing name, and `iot:Publish` on
 `angithi/<ThingName>/telemetry`. A device cannot publish for another room.
