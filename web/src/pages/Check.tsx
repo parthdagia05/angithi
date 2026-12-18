@@ -47,6 +47,7 @@ export default function Check() {
     try { setRes(await api.analyzePhoto({ key, deviceId: 'room-01', startAlert: true })); } catch { setError(true); }
   };
 
+  const unavailable = res?.reasoning === 'Automatic analysis was unavailable'; // backend's safe fallback
   const ring = res ? Math.round(res.score) : 0;
   const rc = res ? RISK_COLOR[res.risk] : '#fff';
 
@@ -55,7 +56,7 @@ export default function Check() {
       <section className="card">
         <h1>{t('checkTitle')}</h1>
         <p className="muted">{t('checkSub')}</p>
-        <input ref={input} type="file" accept="image/*" capture="environment" hidden
+        <input ref={input} type="file" accept="image/*" hidden
           onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
         <button className="btn btn-big" onClick={() => input.current?.click()} disabled={busy}>
           <Camera size={22} /> {t('takePhoto')}
@@ -81,7 +82,8 @@ export default function Check() {
 
       {res && res.isRoom && (
         <section className="card result" style={{ ['--c' as string]: rc }}>
-          <div className="result-top">
+          {unavailable && <p className="note">{t('aiUnavailable')}</p>}
+          {!unavailable && <div className="result-top">
             <div className="ring" style={{ background: `conic-gradient(${rc} ${ring * 3.6}deg, rgba(255,255,255,.08) 0)` }}>
               <div><b>{ring}</b><small>/100</small></div>
             </div>
@@ -91,15 +93,14 @@ export default function Check() {
               </span>
               <div className="chips">{res.hazards.map((h) => <span className="chip" key={h}>{h}</span>)}</div>
             </div>
-          </div>
+          </div>}
           <h3>{t('fixes')}</h3>
           <ul className="fixes">
             {res.fixes_hi.map((h, i) => (
               <li key={i}><span className="hi big">{h}</span><small>{res.fixes_en[i]}</small></li>
             ))}
           </ul>
-          <h3>{t('reasoning')}</h3>
-          <p>{res.reasoning}</p>
+          {!unavailable && <><h3>{t('reasoning')}</h3><p>{res.reasoning}</p></>}
           <button className="btn btn-ghost" onClick={() => sound.play(res.audioUrl, res.fixes_hi.join('। '))}>
             <Volume2 size={16} /> {t('playAdvice')}
           </button>
