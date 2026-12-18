@@ -1,7 +1,7 @@
 # 03 · The Contract (single source of truth)
 
 > Everyone codes against this file. If you need to change anything here, **stop, tell the team, edit this file in its own commit, then change code**. Never let code and contract drift.
-> Contract version: **v1.1** (bump the minor version on every change and list it in the changelog at the bottom).
+> Contract version: **v1.2** (bump the minor version on every change and list it in the changelog at the bottom).
 
 ---
 
@@ -223,6 +223,8 @@ Open: {APP_URL}/family?alert={alertId}
 | `POLLY_VOICE` / `POLLY_ENGINE` | alert + analyze | `Kajal` / `neural` |
 | `NOTIFY_CHANNELS`, `NOTIFY_ENABLED` | notify | `telegram,email` / `true` |
 | `TELEGRAM_BOT_TOKEN` | notify | SSM parameter `/angithi/telegram_token` |
+| `EMAIL_PROVIDER` | notify | `sns` (default: SNS topic, confirmed subscribers) or `smtp` (Gmail SMTP to the room's `familyEmail` / `emergencyEmail`) |
+| SMTP credentials | notify | **never an env var or in git**: SSM SecureString `/angithi/smtp`, JSON `{"host","port","user","password"}`, read at runtime. Only used when `EMAIL_PROVIDER=smtp` |
 | `APP_URL` | notify | Amplify URL |
 | `VITE_API_BASE`, `VITE_USE_MOCK` | web | API URL / `false` |
 
@@ -232,3 +234,6 @@ Open: {APP_URL}/family?alert={alertId}
 - v1.0 initial contract.
 - v1.1 photo analysis may use Gemini instead of Bedrock via `AI_PROVIDER` (+ `GEMINI_MODEL`, SSM `/angithi/gemini_key`). Reason: the new
   AWS account returns `Operation not allowed` for all Bedrock models (free plan). The REST response of `/analyze-photo` is unchanged.
+- v1.2 optional SMTP email channel: `EMAIL_PROVIDER=smtp` + SSM `/angithi/smtp`. Recipients are the room row's `familyEmail` /
+  `emergencyEmail` (the allow-list). Default stays `sns`, so nothing changes unless it is switched on. Reason: SNS email needs a
+  confirmation click per address and arrives as a generic AWS notification. The Telegram and SMS channels are unchanged.
