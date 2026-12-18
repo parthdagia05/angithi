@@ -30,7 +30,7 @@ export default function AlertBanner({ alert, onAck }: { alert: Alert; config?: C
         <Siren size={30} aria-hidden className="pulse-icon" />
         <div>
           <strong>{t('alertTitle')} · {alert.roomName}</strong>
-          <p>{t('alertText')} · {t('peak')} {Math.round(alert.peakCoPpm)} {t('ppm')}</p>
+          <p>{t('alertText')} · {alert.peakCoPpm == null ? t('viaPhoto') : `${t('peak')} ${Math.round(alert.peakCoPpm)} ${t('ppm')}`}</p>
           <p className="hi">{t('hindiWarning')}</p>
         </div>
       </div>

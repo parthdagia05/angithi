@@ -5,6 +5,7 @@ import { usePoll } from '../hooks';
 import { useLang } from '../i18n';
 import type { Alert } from '../types';
 import Timeline from '../components/Timeline';
+import { isLive } from '../status';
 
 
 export default function Family() {
@@ -16,7 +17,7 @@ export default function Family() {
   const roomsQ = usePoll(() => api.getRooms(), 3000);
   // Active = a room still points at the alert (the workflow clears it when it ends).
   const activeIds = new Set((roomsQ.data ?? []).map((r) => r.activeAlertId).filter(Boolean));
-  const OPEN = (a: Alert) => activeIds.has(a.alertId);
+  const OPEN = (a: Alert) => activeIds.has(a.alertId) && isLive(a);
   const [name, setName] = useState(localStorage.getItem('ackName') ?? '');
   const focusRef = useRef<HTMLElement>(null);
   const alerts = q.data ?? [];
@@ -42,7 +43,7 @@ export default function Family() {
         <span className="muted">{new Date(a.createdAt).toLocaleString()}</span>
       </header>
       <p className="muted">
-        {t('trigger')}: {a.trigger === 'sensor' ? t('triggerSensor') : t('triggerPhoto')} · {t('peak')} {Math.round(a.peakCoPpm)} {t('ppm')}
+        {t('trigger')}: {a.trigger === 'sensor' ? t('triggerSensor') : t('triggerPhoto')}{a.peakCoPpm != null && <> · {t('peak')} {Math.round(a.peakCoPpm)} {t('ppm')}</>}
         {a.status === 'ACKED' && <> · {t('acked')} {a.ackedBy}</>}
         {a.status === 'RESOLVED' && <> · {t('resolved')}</>}
       </p>

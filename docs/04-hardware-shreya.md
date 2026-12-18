@@ -89,10 +89,13 @@ This gives **approximate, relative** ppm. Tell the team the numbers are indicati
 
 ## 5. AWS IoT Core setup (you do this, 30 min, Day 1)
 
-Ask the backend teammate for AWS console access (IAM user with `AWSIoTFullAccess` is enough for you), region **us-east-1**.
+Console access: the backend teammate gives you an IAM user (`AWSIoTFullAccess` is enough), region **us-east-1**.
+The **Thing `room-01`** and the **policy `angithi-wokwi-policy`** already exist (created by `tools/iot_provision.sh`, not by the SAM stack). Do **not** create them again.
 
-1. **IoT Core → Manage → All devices → Things → Create thing** → name **`room-01`** → "Auto-generate a new certificate".
-2. Attach the **policy** `angithi-wokwi-policy` to the certificate (it already exists in the account; it was created by hand, not by the SAM stack). Its contents:
+1. **IoT Core → Security → Certificates → Add certificate → Auto-generate**, then **Activate** it.
+2. Attach the policy **`angithi-wokwi-policy`** to that certificate, and attach the certificate to the existing Thing **`room-01`**.
+   The MQTT client id must be exactly `room-01`: the policy allows `iot:Connect` only when the client id equals the Thing name.
+   For reference, the policy contains:
    ```json
    {
      "Version": "2012-10-17",
@@ -107,7 +110,7 @@ Ask the backend teammate for AWS console access (IAM user with `AWSIoTFullAccess
 3. **Download** device cert, private key, and **Amazon Root CA 1**. They download once. Put them in `firmware/secrets.h` (git-ignored). Never commit, never paste in chat.
 4. Get the endpoint: IoT Core → Settings → **Device data endpoint** (`xxxx-ats.iot.us-east-1.amazonaws.com`). Put it in `secrets.h`.
 5. Test **before** writing firmware: IoT Core → **MQTT test client** → subscribe to `angithi/+/telemetry`. Then run the firmware; messages must appear.
-6. Do **not** create the IoT Rule. The backend template creates it. If the rule exists in the console from the backend stack, you will see the Lambda invoked in CloudWatch.
+6. Do **not** create the IoT Rule. The backend stack already created `angithi_telemetry_rule`; when a message arrives you will see the Lambda `angithi-ingest` invoked in CloudWatch, and the reading appears in `GET /rooms/room-01/readings` (see `docs/ENDPOINTS.md` for the live values).
 
 **Connectivity traps at venues:** hackathon Wi-Fi often blocks port 8883 or has a captive portal. **Use your phone hotspot** for the device. Keep SSID/password in `secrets.h`. If 8883 is blocked everywhere, AWS IoT also supports MQTT over TLS on port 443 using ALPN, a fallback that needs library support. Hotspot first.
 

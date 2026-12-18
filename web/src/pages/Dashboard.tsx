@@ -5,7 +5,7 @@ import { api } from '../api';
 import { usePoll, useNow } from '../hooks';
 import { useLang } from '../i18n';
 import type { Alert, Config, Reading, Room, Status } from '../types';
-import { Face, MSG_KEY, SimChip, STATUS_COLOR, StatusBadge, displayStatus, useAge } from '../status';
+import { Face, MSG_KEY, SimChip, STATUS_COLOR, StatusBadge, displayStatus, isLive, useAge } from '../status';
 import AlertBanner from '../components/AlertBanner';
 import Timeline from '../components/Timeline';
 import SimulatorPanel from '../components/SimulatorPanel';
@@ -45,7 +45,7 @@ export default function Dashboard() {
 
   const alerts: Alert[] = alertsQ.data ?? [];
   // An alert is active only while a room points at it (the workflow clears activeAlertId when it ends).
-  const active = alerts.find((a) => rooms.some((r) => r.activeAlertId === a.alertId));
+  const active = alerts.find((a) => isLive(a) && rooms.some((r) => r.activeAlertId === a.alertId));
   const timelineAlert = active ?? alerts.find((a) => a.deviceId === room?.deviceId);
 
   const chartData = useMemo(
@@ -101,7 +101,8 @@ export default function Dashboard() {
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />
-              <XAxis dataKey="ts" tickFormatter={(v) => new Date(v * 1000).toLocaleTimeString([], { minute: '2-digit', second: '2-digit' })}
+              <XAxis dataKey="ts" type="number" scale="time" domain={[Math.floor(now / 1000) - MINUTES * 60, Math.floor(now / 1000)]} allowDataOverflow
+                tickFormatter={(v) => new Date(v * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 stroke="#6b7788" fontSize={11} tickLine={false} minTickGap={40} />
               <YAxis domain={[0, yMax]} ticks={[0, config.thresholds.warn, config.thresholds.danger, config.thresholds.critical]} stroke="#6b7788" fontSize={11} tickLine={false} axisLine={false} />
               <Tooltip contentStyle={{ background: '#0b1017', border: '1px solid #243044', borderRadius: 10 }}
@@ -110,7 +111,7 @@ export default function Dashboard() {
                 <ReferenceLine key={k} y={v} stroke={STATUS_COLOR[k]} strokeDasharray="4 4" strokeOpacity={0.7}
                   label={{ value: `${v}`, fill: STATUS_COLOR[k], fontSize: 11, position: 'right' }} />
               ))}
-              <Area type="monotone" dataKey="ppm" stroke={color} strokeWidth={2.5} fill="url(#g)" isAnimationActive={false} />
+              <Area type="linear" dataKey="ppm" stroke={color} strokeWidth={2.5} fill="url(#g)" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -134,7 +135,7 @@ export default function Dashboard() {
           <div><Thermometer size={22} /><b>{room.temp_c ?? '—'}°C</b><span>{t('temperature')}</span></div>
           <div><Droplets size={22} /><b>{room.humidity ?? '—'}%</b><span>{t('humidity')}</span></div>
           <div><Clock size={22} /><b>{age(ago)}</b><span>{t('updated')}</span></div>
-          <div><Radio size={22} /><b>{room.source === 'simulator' ? t('simulated') : t('sensor')}</b><span>{t('dataSource')}</span></div>
+          <div><Radio size={22} /><b>{room.lastTs == null ? '—' : room.source === 'simulator' ? t('simulated') : t('sensor')}</b><span>{t('dataSource')}</span></div>
         </div>
       </section>
 

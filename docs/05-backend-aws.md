@@ -16,7 +16,7 @@ Everything backend is **one SAM stack** (`infra/template.yaml`) so a single comm
 - S3 bucket `BUCKET_MEDIA` (private, CORS: `PUT,GET` from `*`, lifecycle 7 days).
 - API Gateway **REST** API with all routes from the contract, CORS enabled (use `Cors:` in `Globals`, and make sure error responses carry CORS headers too: use `GatewayResponses`).
 - `AWS::IoT::TopicRule` `angithi_telemetry_rule` + `AWS::Lambda::Permission` for `iot.amazonaws.com`.
-- `AWS::IoT::Policy` `angithi-device-policy` (as in the hardware doc). **Things and certificates are created by hand by Shreya.** Certs can't live in git.
+- **No `AWS::IoT::Policy` in the template.** The device policy `angithi-wokwi-policy` and the Thing `room-01` are created once by `tools/iot_provision.sh` (so the stack never duplicates or replaces them). The device certificate is created by hand (Shreya or the deploy owner). Certs can't live in git.
 - `AWS::StepFunctions::StateMachine` (Standard) using a `DefinitionString`/ASL file.
 - SNS topic for email (`angithi-alerts-email`), IAM for `sns:Publish` to phone numbers.
 - Stack **Outputs:** `ApiBaseUrl`, `IotEndpoint` (via custom lookup or documented CLI command), `BucketName`, `StateMachineArn`.

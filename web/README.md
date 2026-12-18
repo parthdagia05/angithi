@@ -14,3 +14,8 @@ npm run build                 # type-check + dist/
 - Real API: set `VITE_API_BASE` to the `ApiBaseUrl` stack output and `VITE_USE_MOCK=false`.
 - Routes: `/` check a room (photo), `/dashboard`, `/family` (`?alert=<id>` deep link).
 - Language toggle (English / Hindi) is in the header; strings live in `src/i18n.tsx`.
+
+## Deploy (Amplify Hosting)
+Live: https://main.d3qmmzhajwrl7l.amplifyapp.com (app `ember-watch`, id `d3qmmzhajwrl7l`, us-east-1, manual deploy).
+`VITE_API_BASE` is baked in at build time from `web/.env.local`, so set it first, then run `tools/deploy_web.sh`.
+The SPA rewrite rule is already configured on the app.
