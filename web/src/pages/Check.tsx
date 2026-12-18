@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Camera, Volume2, ShieldAlert } from 'lucide-react';
+import { Camera, Volume2, ShieldAlert, ScanSearch, Languages } from 'lucide-react';
 import { api } from '../api';
 import { useLang, type Key } from '../i18n';
 import { useSound } from '../sound';
@@ -56,11 +56,17 @@ export default function Check() {
       <section className="card">
         <h1>{t('checkTitle')}</h1>
         <p className="muted">{t('checkSub')}</p>
+        <ol className="how">
+          <li><Camera size={20} /><span>{t('how1')}</span></li>
+          <li><ScanSearch size={20} /><span>{t('how2')}</span></li>
+          <li><Languages size={20} /><span>{t('how3')}</span></li>
+        </ol>
         <input ref={input} type="file" accept="image/*" hidden
           onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
         <button className="btn btn-big" onClick={() => input.current?.click()} disabled={busy}>
           <Camera size={22} /> {t('takePhoto')}
         </button>
+        <p className="note">{t('howNote')}</p>
         {preview && <img className="preview" src={preview} alt="" />}
       </section>
 
