@@ -15,8 +15,11 @@ FIELDS = {  # who -> channel -> room attribute
 
 
 def build_message(room_name: str, ppm, alert_id: str, status_word: str = "DANGER") -> str:
+    """ppm=None means a photo-triggered alert: say 'risk factors', never invent a CO number (CLAUDE.md rule 4)."""
     link = f"\nOpen: {os.environ['APP_URL'].rstrip('/')}/family?alert={alert_id}" if os.environ.get("APP_URL") else ""
-    return (f"🚨 Angithi: {room_name} CO ≈ {ppm} ppm ({status_word}). Nobody has responded.\n"
+    head = (f"{room_name} CO ≈ {ppm} ppm ({status_word})" if ppm is not None
+            else f"{room_name}: photo check found high CO risk factors (not a CO measurement)")
+    return (f"🚨 Angithi: {head}. Nobody has responded.\n"
             f"कमरे में कार्बन मोनोऑक्साइड ख़तरनाक स्तर पर है। तुरंत जाँचें।{link}")
 
 
