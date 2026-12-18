@@ -61,3 +61,6 @@ export function useAge() {
     return `${Math.round(secs / 3600)}${t('agoH')}`;
   };
 }
+
+/** Backend keeps rooms.activeAlertId until the workflow's next check, so also look at the alert's own status. */
+export const isLive = (a: { status: string }) => a.status !== 'ACKED' && a.status !== 'RESOLVED';

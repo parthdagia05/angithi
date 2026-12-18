@@ -104,6 +104,7 @@ select { min-height: 44px; border-radius: 12px; background: var(--panel-2); colo
 .tl-dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); flex: none; }
 .tl-body { display: grid; gap: 2px; } .tl-body small { font-size: 12px; }
 .is-done { color: var(--text); } .is-done .tl-dot { background: #6bc9a0; color: #0b2a1f; border-color: #6bc9a0; }
+.is-skipped { color: var(--text); } .is-skipped .tl-dot { background: transparent; color: #e6b25a; border-color: #e6b25a; }
 .is-active { color: var(--text); } .is-active .tl-dot { background: var(--ember); color: #1a0d00; border-color: var(--ember); }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 

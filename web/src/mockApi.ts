@@ -54,7 +54,7 @@ function tick() {
       });
       r.activeAlertId = id;
     } else if (a) {
-      a.peakCoPpm = Math.max(a.peakCoPpm, ppm);
+      a.peakCoPpm = Math.max(a.peakCoPpm ?? 0, ppm);
       const age = ts - created.get(a.alertId)!;
       if (ppm < config.thresholds.warn) {
         a.status = 'RESOLVED'; a.resolvedAt = iso(ts); r.activeAlertId = null;
