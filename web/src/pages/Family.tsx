@@ -6,7 +6,6 @@ import { useLang } from '../i18n';
 import type { Alert } from '../types';
 import Timeline from '../components/Timeline';
 
-const OPEN = (a: Alert) => a.status !== 'ACKED' && a.status !== 'RESOLVED';
 
 export default function Family() {
   const { t } = useLang();
@@ -14,6 +13,10 @@ export default function Family() {
   const focus = params.get('alert');
   const cfg = usePoll(() => api.getConfig(), 60000);
   const q = usePoll(() => api.getAlerts(20), 3000);
+  const roomsQ = usePoll(() => api.getRooms(), 3000);
+  // Active = a room still points at the alert (the workflow clears it when it ends).
+  const activeIds = new Set((roomsQ.data ?? []).map((r) => r.activeAlertId).filter(Boolean));
+  const OPEN = (a: Alert) => activeIds.has(a.alertId);
   const [name, setName] = useState(localStorage.getItem('ackName') ?? '');
   const focusRef = useRef<HTMLElement>(null);
   const alerts = q.data ?? [];
@@ -25,7 +28,7 @@ export default function Family() {
     if (!by) { by = window.prompt(t('askName'))?.trim() ?? ''; if (!by) return; setName(by); }
     localStorage.setItem('ackName', by);
     await api.ackAlert(a.alertId, by);
-    q.reload();
+    q.reload(); roomsQ.reload();
   };
 
   const active = alerts.filter(OPEN);
