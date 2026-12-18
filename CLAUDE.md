@@ -32,7 +32,7 @@ Read this file first, every session. It is identical in `AGENTS.md`.
 ## Fixed technical decisions
 - Region `us-east-1`; stack/prefix `angithi`; one SAM stack in `infra/template.yaml`.
 - Lambda: Python 3.12 + boto3. Web: React + Vite + TypeScript. Firmware: Arduino C++ (ESP32).
-- Bedrock via **Converse API**, model id from `BEDROCK_MODEL_ID`. Polly voice `Kajal`, neural, `hi-IN`.
+- Photo AI: Bedrock via **Converse API** (model id from `BEDROCK_MODEL_ID`) by default; `AI_PROVIDER=gemini` is allowed when the account has no Bedrock access (contract v1.1). Polly voice `Kajal`, neural, `hi-IN`.
 - Time: Unix seconds for `ts`. Sensor JSON is snake_case, API/app JSON is camelCase (intentional).
 - Thresholds: warn 35, danger 100, critical 200 ppm (from env/config, not literals).
 - Demo waits: 15 s / 15 s with `DEMO_MODE=true`; real: 120 s / 180 s.
