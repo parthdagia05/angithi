@@ -17,7 +17,6 @@ Temporary: for Shreya's Wokwi → IoT Core test (L1/L2). If the team moves to an
 
 The device policy only allows `iot:Connect` with client id = Thing name, and `iot:Publish` on
 `angithi/<ThingName>/telemetry`. A device cannot publish for another room.
-(Name note: `docs/04` calls it `angithi-device-policy`; agreed name for this setup is `angithi-wokwi-policy`.)
 
 ## Deployed now
 Tables `angithi-readings/rooms/alerts`, ingest Lambda + IoT Rule, media bucket, SNS topic `angithi-alerts-email`,
