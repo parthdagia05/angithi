@@ -106,7 +106,8 @@ def _wait_secs() -> tuple[int, int]:
     return (15, 15) if demo else (120, 180)
 
 
-def create_alert_if_none(device_id: str, trigger: str, co_ppm: float, room_name: str):
+def create_alert_if_none(device_id: str, trigger: str, co_ppm, room_name: str):
+    """co_ppm is None for photo-triggered alerts (no sensor reading exists)."""
     """Returns the active alertId (new or existing), or None if the workflow could not start."""
     global _sfn
     rooms, alerts = _table("TABLE_ROOMS"), _table("TABLE_ALERTS")
@@ -118,13 +119,15 @@ def create_alert_if_none(device_id: str, trigger: str, co_ppm: float, room_name:
                           ExpressionAttributeValues={":a": alert_id})
     except cond_fail:
         existing = (get_room(device_id) or {}).get("activeAlertId")
-        if existing:
+        if existing and co_ppm is not None:
             _bump_peak(existing, co_ppm)
         return existing
     try:
-        alerts.put_item(Item={"alertId": alert_id, "deviceId": device_id, "roomName": room_name,
-                              "trigger": trigger, "status": "OPEN", "peakCoPpm": Decimal(str(co_ppm)),
-                              "createdAt": now_iso(), "steps": []})
+        item = {"alertId": alert_id, "deviceId": device_id, "roomName": room_name,
+                "trigger": trigger, "status": "OPEN", "createdAt": now_iso(), "steps": []}
+        if co_ppm is not None:
+            item["peakCoPpm"] = Decimal(str(co_ppm))
+        alerts.put_item(Item=item)
         if _sfn is None:
             _sfn = boto3.client("stepfunctions")
         s2, s3 = _wait_secs()

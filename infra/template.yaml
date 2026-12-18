@@ -3,7 +3,7 @@ Transform: AWS::Serverless-2016-10-31
 Description: >
   Angithi backend, first deploy (docs/09, hw_integration_guide): readings/rooms/alerts tables,
   ingest Lambda + IoT Rule, REST API (/config, /rooms, /rooms/{id}/readings, POST /readings).
-  Also: alert workflow (Step Functions), Polly Hindi warning, notify. NOT here yet: photo/Bedrock. The device IoT policy (angithi-wokwi-policy) is created
+  Also: alert workflow (Step Functions), Polly Hindi warning, notify, photo analysis (angithi-photo). The device IoT policy (angithi-wokwi-policy) is created
   by hand with tools/iot_provision.sh, deliberately NOT in this template.
 
 Parameters:
@@ -14,6 +14,10 @@ Parameters:
   ThCritical: {Type: Number, Default: 200}
   NotifyChannels: {Type: String, Default: 'telegram,email'}
   AppUrl: {Type: String, Default: ''}
+  BedrockModelId:
+    Type: String
+    Default: us.anthropic.claude-haiku-5-5
+    Description: Inference profile id with image input, confirmed to work in this account (docs/05 Day-0).
 
 Globals:
   Function:
@@ -37,6 +41,7 @@ Globals:
         POLLY_ENGINE: neural
         NOTIFY_CHANNELS: !Ref NotifyChannels
         APP_URL: !Ref AppUrl
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
 
 Resources:
   ReadingsTable:
@@ -216,6 +221,37 @@ Resources:
         AlertAck:
           Type: Api
           Properties: {RestApiId: !Ref ApiGateway, Path: '/alerts/{alertId}/ack', Method: POST}
+
+  PhotoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: angithi-photo
+      Handler: photo_handler.handler
+      Timeout: 60
+      MemorySize: 512
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref EscalationStateMachine
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - {Effect: Allow, Action: [s3:PutObject, s3:GetObject], Resource: !Sub '${MediaBucket.Arn}/photos/*'}
+            - {Effect: Allow, Action: [s3:GetObject, s3:PutObject], Resource: !Sub '${MediaBucket.Arn}/audio/*'}
+            - {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt MediaBucket.Arn}
+            - {Effect: Allow, Action: polly:SynthesizeSpeech, Resource: '*'}
+            - {Effect: Allow, Action: bedrock:InvokeModel,
+               Resource: [!Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*',
+                          !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.*']}
+            - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:UpdateItem], Resource: !GetAtt RoomsTable.Arn}
+            - {Effect: Allow, Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem], Resource: !GetAtt AlertsTable.Arn}
+            - {Effect: Allow, Action: states:StartExecution, Resource: !Ref EscalationStateMachine}
+      Events:
+        UploadUrl:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: /photo-upload-url, Method: POST}
+        Analyze:
+          Type: Api
+          Properties: {RestApiId: !Ref ApiGateway, Path: /analyze-photo, Method: POST}
 
   WfStep1Function:
     Type: AWS::Serverless::Function

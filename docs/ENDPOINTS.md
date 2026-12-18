@@ -33,7 +33,11 @@ The Telegram / SNS-SMS / email code paths exist but have **not been tested again
 To enable: store `/angithi/telegram_token` in SSM, put chat ids / phones on the room rows (`tools/seed.py` env vars),
 confirm an email subscription on the SNS topic, then `sam deploy --parameter-overrides NotifyEnabled=true`.
 
-**Not yet:** photo upload + Bedrock analysis (`/photo-upload-url`, `/analyze-photo`).
+**Photo check:** `POST /photo-upload-url` then `POST /analyze-photo` are deployed and the plumbing is tested
+(upload, S3, Polly audio, validation, safe fallback). **Bedrock itself is not verified live yet:** this new account
+returns `ValidationException: Operation not allowed` for every Anthropic model (likely free-plan / first-use form).
+Until that is fixed, `/analyze-photo` returns the generic fallback (`risk:"medium"`, `reasoning:"Automatic analysis was unavailable"`).
+Model id is the `BedrockModelId` parameter (default `us.anthropic.claude-haiku-5-5`). Accuracy on real photos is untested.
 Stuck alert while testing? `AWS_PROFILE=... python tools/reset.py`.
 
 ## Device credentials (Shreya)

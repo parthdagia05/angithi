@@ -37,7 +37,7 @@ def _notify(event, who: str, step_no: int, action: str, status: str):
     alert, room = _ctx(event)
     if alert is None:
         return {"ok": False}
-    text = notify.build_message(alert.get("roomName", event["deviceId"]), float(alert.get("peakCoPpm", 0)), alert["alertId"])
+    text = notify.build_message(alert.get("roomName", event["deviceId"]), (float(alert["peakCoPpm"]) if alert.get("peakCoPpm") is not None else None), alert["alertId"])
     results = notify.send(room, who, text)
     steps = [{"step": step_no, "action": action, **r} for r in results]
     al.append_steps(event["alertId"], steps, new_status=status)
