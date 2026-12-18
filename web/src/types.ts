@@ -30,6 +30,7 @@ export interface Reading {
 }
 
 export type AlertStatus =
+  | 'OPEN'
   | 'STEP1_SPOKEN'
   | 'STEP2_FAMILY_NOTIFIED'
   | 'STEP3_EMERGENCY_NOTIFIED'
@@ -43,6 +44,8 @@ export interface AlertStep {
   channel?: string;
   to?: string;
   ok?: boolean;
+  note?: string;
+  error?: string;
 }
 
 export interface Alert {
@@ -50,7 +53,7 @@ export interface Alert {
   deviceId: string;
   roomName: string;
   trigger: 'sensor' | 'photo';
-  peakCoPpm: number;
+  peakCoPpm: number | null; // null for photo-triggered alerts (no sensor reading exists)
   status: AlertStatus;
   createdAt: string;
   audioUrl: string | null;
