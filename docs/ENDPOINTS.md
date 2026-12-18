@@ -30,8 +30,16 @@ Demo waits are 15 s / 15 s (`DemoMode=true`).
 **Notifications are OFF** (`NotifyEnabled=false`). With it off, Steps 2/3 are recorded as
 `{"channel":"disabled","ok":false,"note":"NOTIFY_ENABLED=false, nothing was sent"}`: they are never shown as sent.
 The Telegram / SNS-SMS / email code paths exist but have **not been tested against real services**.
-To enable: store `/angithi/telegram_token` in SSM, put chat ids / phones on the room rows (`tools/seed.py` env vars),
-confirm an email subscription on the SNS topic, then `sam deploy --parameter-overrides NotifyEnabled=true`.
+**Enable notifications (Telegram + email), ~10 min, all secrets stay in the git-ignored `.env.secrets`:**
+1. Telegram: `@BotFather` → `/newbot` → paste the token after `TELEGRAM_BOT_TOKEN=` in `.env.secrets` → `tools/store_telegram_token.sh`
+   (checks the token, prints the bot's @name, stores it in SSM, blanks the file).
+2. Every person who should get alerts opens the bot and presses **Start**.
+3. `python3 tools/telegram_chat_ids.py` → copy each id into `FAMILY_TELEGRAM_CHAT=` / `EMERGENCY_TELEGRAM_CHAT=` (use your own id for both while testing).
+4. `set -a; source .env.secrets; set +a; python tools/seed.py` writes them onto the room rows (needs boto3 + botocore[crt]).
+5. Email: `tools/subscribe_email.sh you@example.com`, then click the confirmation link AWS emails you.
+6. Turn on: `sam deploy ... --parameter-overrides NotifyEnabled=true GeminiModel=gemini-3.1-flash-lite` (always repeat overrides you rely on).
+7. Test: `tools/test_alert.sh` fires one danger alert on room-02, waits for the workflow, and prints which steps were really sent.
+SMS (`familyPhone`) is optional and likely blocked for India (DLT). Telegram + email are the guaranteed path.
 
 **Photo check:** `POST /photo-upload-url` then `POST /analyze-photo`, live and verified with a real model call.
 This AWS account's Bedrock returns `Operation not allowed` (free plan), so the stack runs `AiProvider=gemini`
