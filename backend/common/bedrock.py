@@ -1,7 +1,7 @@
 """Photo risk-factor check via Bedrock Converse (docs/06 §1). NEVER measures CO; never raises to the caller.
 
 analyze(image_bytes, fmt) -> dict with is_room, risk, score, hazards, fixes_en, fixes_hi, reasoning.
-The model id comes from env BEDROCK_MODEL_ID (CLAUDE.md rule 8)."""
+Provider: env AI_PROVIDER (bedrock default | gemini, contract v1.1). Model ids come from env (CLAUDE.md rule 8)."""
 import json
 import os
 import re
@@ -95,6 +95,18 @@ def parse_answer(text: str):
             "fixes_en": en[:n], "fixes_hi": hi[:n], "reasoning": str(d.get("reasoning") or "")[:300]}
 
 
+def _ask(image_bytes: bytes, fmt: str, prior=None) -> str:
+    """One model call. prior=None -> first try; prior=<previous bad answer> -> the stricter retry."""
+    if os.environ.get("AI_PROVIDER", "bedrock") == "gemini":
+        from common import gemini
+        return gemini.ask(SYSTEM_PROMPT, image_bytes, fmt, USER_TEXT, prior, RETRY_TEXT if prior is not None else None)
+    msgs = [{"role": "user", "content": [{"image": {"format": fmt, "source": {"bytes": image_bytes}}}, {"text": USER_TEXT}]}]
+    if prior is not None:
+        msgs += [{"role": "assistant", "content": [{"text": prior or "(empty)"}]},
+                 {"role": "user", "content": [{"text": RETRY_TEXT}]}]
+    return _converse(msgs)
+
+
 def _converse(messages):
     r = _bedrock().converse(modelId=os.environ["BEDROCK_MODEL_ID"], system=[{"text": SYSTEM_PROMPT}],
                             messages=messages, inferenceConfig={"temperature": 0, "maxTokens": 700})
@@ -103,17 +115,13 @@ def _converse(messages):
 
 def analyze(image_bytes: bytes, fmt: str) -> dict:
     """fmt: 'jpeg' or 'png'. Always returns a valid dict (falls back to a safe 'medium' on any failure)."""
-    first = [{"role": "user", "content": [{"image": {"format": fmt, "source": {"bytes": image_bytes}}},
-                                           {"text": USER_TEXT}]}]
     try:
-        text = _converse(first)
+        text = _ask(image_bytes, fmt)
         out = parse_answer(text)
         if out is None:  # retry once with the stricter message
-            text2 = _converse(first + [{"role": "assistant", "content": [{"text": text or "(empty)"}]},
-                                       {"role": "user", "content": [{"text": RETRY_TEXT}]}])
-            out = parse_answer(text2)
+            out = parse_answer(_ask(image_bytes, fmt, prior=text))
         if out is not None:
             return out
     except Exception as e:  # access denied, throttling, timeout...
-        print(json.dumps({"error": "bedrock_failed", "type": type(e).__name__, "msg": str(e)[:200]}))
+        print(json.dumps({"error": "ai_failed", "type": type(e).__name__, "msg": str(e)[:200]}))
     return dict(FALLBACK)
