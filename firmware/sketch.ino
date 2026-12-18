@@ -6,9 +6,6 @@
 #include <math.h>
 #include <time.h>
 
-#include "config.h"   // pins, thresholds, timings, Wi-Fi/NTP settings (no secrets)
-#include "logic.h"    // pure logic: status levels, alarm, payload, timers
-
 // Credentials: use the real secrets.h if it exists, otherwise the placeholder file,
 // so the firmware always compiles without real AWS credentials.
 #if __has_include("secrets.h")
@@ -16,6 +13,9 @@
 #else
   #include "secrets.example.h"
 #endif
+
+#include "config.h"   // pins, thresholds, timings, Wi-Fi/NTP settings (no secrets)
+#include "logic.h"    // pure logic: status levels, alarm, payload, timers
 
 // arduino-esp32 core 3.x changed the LEDC (tone) API. Detect the core version.
 #ifndef ESP_ARDUINO_VERSION_MAJOR
