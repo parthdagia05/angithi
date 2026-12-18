@@ -40,6 +40,13 @@ The Telegram / SNS-SMS / email code paths exist but have **not been tested again
 5. Email: `tools/subscribe_email.sh you@example.com`, then click the confirmation link AWS emails you.
 6. Turn on: `sam deploy ... --parameter-overrides NotifyEnabled=true GeminiModel=gemini-3.1-flash-lite` (always repeat overrides you rely on).
 7. Test: `tools/test_alert.sh` fires one danger alert on room-02, waits for the workflow, and prints which steps were really sent.
+**Email via Gmail SMTP (contract v1.2, optional; default stays the SNS topic):**
+1. Google Account > Security > 2-Step Verification > App passwords > create one (16 characters).
+2. In `.env.secrets`: `SMTP_USER=you@gmail.com`, `SMTP_PASSWORD=<app password>`, `FAMILY_EMAIL=`, `EMERGENCY_EMAIL=`.
+3. `AWS_PROFILE=angithi tools/store_smtp_credentials.sh` (tests the login, stores `/angithi/smtp` in SSM, blanks the password in the file).
+4. `set -a; source .env.secrets; set +a; python tools/seed.py` writes the recipient addresses onto the room rows (the allow-list).
+5. Deploy with `EmailProvider=smtp` added to your usual overrides (`NotifyEnabled=true` to actually send).
+Email goes only to the room row's `familyEmail` / `emergencyEmail`; the API result shows it masked (`m***@gmail.com`).
 SMS (`familyPhone`) is optional and likely blocked for India (DLT). Telegram + email are the guaranteed path.
 
 **Photo check:** `POST /photo-upload-url` then `POST /analyze-photo`, live and verified with a real model call.

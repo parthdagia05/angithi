@@ -2,7 +2,9 @@
 Honours NOTIFY_ENABLED=false (log only). Only contacts stored on the room row are used (allow-list)."""
 import json
 import os
+import smtplib
 import urllib.request
+from email.message import EmailMessage
 
 import boto3
 
@@ -31,6 +33,25 @@ def _telegram(chat_id: str, text: str) -> None:
     urllib.request.urlopen(req, timeout=8).read()
 
 
+def _smtp(to_addr: str, text: str) -> None:
+    """Gmail (or any STARTTLS SMTP) using SSM /angithi/smtp = {"host","port","user","password"}. Never logs them."""
+    cfg = json.loads(boto3.client("ssm").get_parameter(Name="/angithi/smtp", WithDecryption=True)["Parameter"]["Value"])
+    msg = EmailMessage()
+    msg["Subject"] = "Angithi alert"
+    msg["From"] = f"Angithi alerts <{cfg['user']}>"
+    msg["To"] = to_addr
+    msg.set_content(text)
+    with smtplib.SMTP(cfg.get("host", "smtp.gmail.com"), int(cfg.get("port", 587)), timeout=10) as s:
+        s.starttls()
+        s.login(cfg["user"], cfg["password"])
+        s.send_message(msg)
+
+
+def mask_email(addr: str) -> str:
+    name, _, domain = (addr or "").partition("@")
+    return f"{name[:1]}***@{domain}" if domain else "***"
+
+
 def send(room: dict, who: str, text: str) -> list:
     if os.environ.get("NOTIFY_ENABLED", "false").lower() != "true":
         print(json.dumps({"notify": "disabled", "who": who, "device": room.get("deviceId")}))
@@ -40,7 +61,13 @@ def send(room: dict, who: str, text: str) -> list:
         attr = FIELDS[who].get(ch)
         target = room.get(attr) if attr else None
         try:
-            if ch == "email":  # SNS topic: its confirmed subscribers are the allow-list
+            if ch == "email" and os.environ.get("EMAIL_PROVIDER", "sns").lower() == "smtp":
+                if not target:  # allow-list: only the address stored on the room row
+                    results.append({"channel": ch, "to": None, "ok": False, "error": "no_contact"})
+                else:
+                    _smtp(target, text)
+                    results.append({"channel": ch, "to": mask_email(target), "ok": True})
+            elif ch == "email":  # SNS topic: its confirmed subscribers are the allow-list
                 boto3.client("sns").publish(TopicArn=os.environ["TOPIC_EMAIL"], Subject="Angithi alert", Message=text)
                 results.append({"channel": ch, "to": "email topic", "ok": True})
             elif not target:
