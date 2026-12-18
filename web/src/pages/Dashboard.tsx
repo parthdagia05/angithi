@@ -5,7 +5,7 @@ import { api } from '../api';
 import { usePoll, useNow } from '../hooks';
 import { useLang } from '../i18n';
 import type { Alert, Config, Reading, Room, Status } from '../types';
-import { Face, MSG_KEY, SimChip, STATUS_COLOR, StatusBadge } from '../status';
+import { Face, MSG_KEY, SimChip, STATUS_COLOR, StatusBadge, displayStatus, useAge } from '../status';
 import AlertBanner from '../components/AlertBanner';
 import Timeline from '../components/Timeline';
 import SimulatorPanel from '../components/SimulatorPanel';
@@ -21,6 +21,7 @@ function statusFor(ppm: number, c: Config): Status {
 export default function Dashboard() {
   const { t } = useLang();
   const now = useNow();
+  const age = useAge();
   const cfg = usePoll(() => api.getConfig(), 60000);
   const roomsQ = usePoll(() => api.getRooms(), 3000);
   const alertsQ = usePoll(() => api.getAlerts(5), 3000);
@@ -28,7 +29,9 @@ export default function Dashboard() {
   const config = cfg.data;
 
   const [sel, setSel] = useState<string | null>(null);
-  useEffect(() => { if (!sel && rooms.length) setSel(rooms[0].deviceId); }, [rooms, sel]);
+  useEffect(() => {
+    if (!sel && rooms.length) setSel((rooms.find((r) => r.activeAlertId) ?? rooms[0]).deviceId);
+  }, [rooms, sel]);
   const room = rooms.find((r) => r.deviceId === sel) ?? rooms[0];
 
   // Readings for every room (chart for the selected one, heat strip for all).
@@ -41,7 +44,8 @@ export default function Dashboard() {
   const readings = readingsQ.data ?? {};
 
   const alerts: Alert[] = alertsQ.data ?? [];
-  const active = alerts.find((a) => a.status !== 'ACKED' && a.status !== 'RESOLVED');
+  // An alert is active only while a room points at it (the workflow clears activeAlertId when it ends).
+  const active = alerts.find((a) => rooms.some((r) => r.activeAlertId === a.alertId));
   const timelineAlert = active ?? alerts.find((a) => a.deviceId === room?.deviceId);
 
   const chartData = useMemo(
@@ -53,7 +57,8 @@ export default function Dashboard() {
     return <div className="center-note">{roomsQ.error ? <>{t('errorGeneric')} <button className="btn" onClick={roomsQ.reload}>{t('retry')}</button></> : t('loading')}</div>;
   }
 
-  const color = STATUS_COLOR[room.status];
+  const roomStatus = displayStatus(room);
+  const color = STATUS_COLOR[roomStatus];
   const ago = room.lastTs ? Math.max(0, Math.round(now / 1000 - room.lastTs)) : null;
   const yMax = Math.max(250, ...chartData.map((d) => d.ppm + 10));
 
@@ -80,12 +85,13 @@ export default function Dashboard() {
             {rooms.map((r) => (
               <button key={r.deviceId} role="tab" aria-selected={r.deviceId === room.deviceId}
                 className={'pill' + (r.deviceId === room.deviceId ? ' on' : '')} onClick={() => setSel(r.deviceId)}>
-                <i style={{ background: STATUS_COLOR[r.status] }} /> {r.name}
+                <i style={{ background: STATUS_COLOR[displayStatus(r)] }} /> {r.name}
               </button>
             ))}
           </div>
         </header>
         <div className="chart-wrap">
+          {chartData.length === 0 && <div className="chart-empty">{t('noReadings')}</div>}
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 8, right: 28, bottom: 0, left: -18 }}>
               <defs>
@@ -115,10 +121,10 @@ export default function Dashboard() {
         <header><h2>{t('liveCo').toUpperCase()}</h2>{room.source === 'simulator' && <SimChip />}</header>
         <div className="index-row">
           <div className="big">{room.co_ppm == null ? '—' : Math.round(room.co_ppm)}<small>{t('ppm')}</small></div>
-          <Face status={room.status} />
+          <Face status={roomStatus} />
         </div>
-        <StatusBadge status={room.status} large />
-        <p className="index-msg">{t(MSG_KEY[room.status])}</p>
+        <StatusBadge status={roomStatus} large />
+        <p className="index-msg">{t(MSG_KEY[roomStatus])}</p>
         <small className="muted">{room.name}</small>
       </section>
 
@@ -127,7 +133,7 @@ export default function Dashboard() {
         <div className="stats">
           <div><Thermometer size={22} /><b>{room.temp_c ?? '—'}°C</b><span>{t('temperature')}</span></div>
           <div><Droplets size={22} /><b>{room.humidity ?? '—'}%</b><span>{t('humidity')}</span></div>
-          <div><Clock size={22} /><b>{ago == null ? '—' : `${ago}${t('agoS')}`}</b><span>{t('updated')}</span></div>
+          <div><Clock size={22} /><b>{age(ago)}</b><span>{t('updated')}</span></div>
           <div><Radio size={22} /><b>{room.source === 'simulator' ? t('simulated') : t('sensor')}</b><span>{t('dataSource')}</span></div>
         </div>
       </section>
@@ -180,12 +186,12 @@ export default function Dashboard() {
                 <tr key={r.deviceId} onClick={() => setSel(r.deviceId)} className={r.deviceId === room.deviceId ? 'sel' : ''}>
                   <td>{r.name} {r.source === 'simulator' && <SimChip />}</td>
                   <td>
-                    <div className="bar"><div style={{ width: `${w}%`, background: STATUS_COLOR[r.status] }} />
-                      <span>{r.co_ppm == null ? '—' : Math.round(r.co_ppm)} · <StatusBadge status={r.status} /></span>
+                    <div className="bar"><div style={{ width: `${w}%`, background: STATUS_COLOR[displayStatus(r)] }} />
+                      <span>{r.co_ppm == null ? '—' : Math.round(r.co_ppm)} · <StatusBadge status={displayStatus(r)} /></span>
                     </div>
                   </td>
                   <td>{r.temp_c ?? '—'}°C</td>
-                  <td>{a == null ? '—' : `${a}${t('agoS')}`}</td>
+                  <td>{age(a)}</td>
                 </tr>
               );
             })}
