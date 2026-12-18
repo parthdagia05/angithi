@@ -1,0 +1,9 @@
+# never commit credentials
+secrets.h
+*.pem
+*.key
+*.crt
+__pycache__/
+*.wasm
+*.exe
+*.pdb
