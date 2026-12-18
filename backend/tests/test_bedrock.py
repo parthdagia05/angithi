@@ -105,3 +105,44 @@ class Photo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GeminiProvider(unittest.TestCase):
+    def setUp(self):
+        from common import gemini
+        self.g = gemini
+        self.posted = []
+        os.environ.update(AI_PROVIDER="gemini", GEMINI_MODEL="g-test")
+        self._orig = gemini._post
+        gemini._post = lambda model, body: (self.posted.append((model, body)), self.reply.pop(0))[1]
+
+    def tearDown(self):
+        self.g._post = self._orig
+        os.environ["AI_PROVIDER"] = "bedrock"
+
+    @staticmethod
+    def wrap(text):
+        return {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+
+    def test_request_shape_and_no_key_in_body(self):
+        b = self.g.build_request("SYS", b"\x89PNG", "png", "hello")
+        self.assertEqual(b["system_instruction"]["parts"][0]["text"], "SYS")
+        self.assertEqual(b["contents"][0]["parts"][0]["inline_data"]["mime_type"], "image/png")
+        self.assertEqual(b["generationConfig"]["temperature"], 0)
+        self.assertNotIn("key", json.dumps(b).lower().replace("responsemimetype", ""))
+
+    def test_analyze_uses_gemini_model_and_prompt(self):
+        self.reply = [self.wrap(json.dumps(GOOD))]
+        out = bedrock.analyze(b"img", "jpeg")
+        self.assertEqual((out["risk"], self.posted[0][0]), ("high", "g-test"))
+        self.assertEqual(self.posted[0][1]["system_instruction"]["parts"][0]["text"], bedrock.SYSTEM_PROMPT)
+
+    def test_retry_then_fallback(self):
+        self.reply = [self.wrap("nope"), self.wrap("still nope")]
+        out = bedrock.analyze(b"img", "jpeg")
+        self.assertEqual((out["reasoning"], len(self.posted)), ("Automatic analysis was unavailable", 2))
+        self.assertEqual(self.posted[1][1]["contents"][-1]["parts"][0]["text"], bedrock.RETRY_TEXT)
+
+    def test_provider_error_gives_fallback(self):
+        self.reply = []  # pop from empty -> IndexError inside _post stub
+        self.assertEqual(bedrock.analyze(b"img", "jpeg")["risk"], "medium")

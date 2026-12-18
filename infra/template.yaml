@@ -14,6 +14,12 @@ Parameters:
   ThCritical: {Type: Number, Default: 200}
   NotifyChannels: {Type: String, Default: 'telegram,email'}
   AppUrl: {Type: String, Default: ''}
+  AiProvider:
+    Type: String
+    Default: gemini
+    AllowedValues: [gemini, bedrock]
+    Description: gemini because this account's Bedrock returns "Operation not allowed" (free plan). Use bedrock once it works.
+  GeminiModel: {Type: String, Default: gemini-3.1-flash-lite}  # gemini-2.5-flash is closed to new users
   BedrockModelId:
     Type: String
     Default: us.anthropic.claude-haiku-5-5
@@ -42,6 +48,8 @@ Globals:
         NOTIFY_CHANNELS: !Ref NotifyChannels
         APP_URL: !Ref AppUrl
         BEDROCK_MODEL_ID: !Ref BedrockModelId
+        AI_PROVIDER: !Ref AiProvider
+        GEMINI_MODEL: !Ref GeminiModel
 
 Resources:
   ReadingsTable:
@@ -239,6 +247,7 @@ Resources:
             - {Effect: Allow, Action: [s3:GetObject, s3:PutObject], Resource: !Sub '${MediaBucket.Arn}/audio/*'}
             - {Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt MediaBucket.Arn}
             - {Effect: Allow, Action: polly:SynthesizeSpeech, Resource: '*'}
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/angithi/gemini_key'}
             - {Effect: Allow, Action: bedrock:InvokeModel,
                Resource: [!Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*',
                           !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.*']}
