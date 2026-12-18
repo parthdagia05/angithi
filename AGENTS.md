@@ -7,10 +7,9 @@ Read this file first, every session. It is identical in `AGENTS.md`.
 
 **The software is what's judged. The app must work with no hardware** (simulator panel + photo upload) so judges can try it.
 
-## Team
-- **Shreya**: hardware (ESP32, sensor, firmware, IoT Core thing). Works in `firmware/`.
-- **Backend/Infra**: `infra/`, `backend/`. The only person who deploys the `angithi` prod stack.
-- **Frontend/AI/Demo**: `web/`, Bedrock prompt, Polly, video.
+## Team (two people)
+- **Shreya**: hardware (ESP32, sensor, firmware, IoT Core thing, Wokwi). Works in `firmware/`. Also owns the demo video and write-up.
+- **Parth**: everything else: `infra/`, `backend/`, `web/`, the Bedrock prompt, Polly, `tools/`. The only person who deploys the `angithi` stack.
 
 ## Source of truth (read before writing code)
 1. `docs/03-contract.md`: MQTT payload, REST API, DynamoDB schema, workflow, env var names, thresholds. **Law.**
