@@ -218,7 +218,7 @@ Open: {APP_URL}/family?alert={alertId}
 | `STATE_MACHINE_ARN` | ingest/analyze Lambdas | from stack |
 | `AI_PROVIDER` | analyze Lambda | `bedrock` (default in the contract) or `gemini` (fallback when the AWS account has no Bedrock access) |
 | `BEDROCK_MODEL_ID` | analyze Lambda | set from the Bedrock console (inference profile id). Used when `AI_PROVIDER=bedrock` |
-| `GEMINI_MODEL` | analyze Lambda | e.g. `gemini-2.5-flash`. Used when `AI_PROVIDER=gemini` |
+| `GEMINI_MODEL` | analyze Lambda | e.g. `gemini-3.1-flash-lite` (`gemini-2.5-flash` is closed to new users). Used when `AI_PROVIDER=gemini` |
 | `GEMINI_API_KEY` | analyze Lambda | **never an env var or in git**: SSM SecureString `/angithi/gemini_key`, read at runtime |
 | `POLLY_VOICE` / `POLLY_ENGINE` | alert + analyze | `Kajal` / `neural` |
 | `NOTIFY_CHANNELS`, `NOTIFY_ENABLED` | notify | `telegram,email` / `true` |
