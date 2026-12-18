@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlaskConical, Play, Square } from 'lucide-react';
+import { FlaskConical, Play, Square, Clapperboard } from 'lucide-react';
 import { api } from '../api';
 import type { Config, Room, Status } from '../types';
 import { useLang } from '../i18n';
@@ -11,6 +11,8 @@ export default function SimulatorPanel({ rooms, config }: { rooms: Room[]; confi
   const [ppm, setPpm] = useState(10);
   const [auto, setAuto] = useState(false);
   const [last, setLast] = useState<{ status: Status; alertId: string | null } | null>(null);
+  const [demo, setDemo] = useState<number | null>(null); // index into DEMO while the story plays
+  const [demoDone, setDemoDone] = useState(false);
   const ppmRef = useRef(ppm);
   ppmRef.current = ppm;
   const max = 300;
@@ -27,6 +29,22 @@ export default function SimulatorPanel({ rooms, config }: { rooms: Room[]; confi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, deviceId]);
 
+  // Guided story on the selected room. Every value goes through the same simulator path (source:"simulator").
+  const DEMO: [number, Parameters<typeof t>[0]][] = [
+    [Math.round(warn * 0.3), 'demoStep1'], [Math.round(warn * 1.3), 'demoStep2'], [Math.round(danger * 0.8), 'demoStep3'],
+    [Math.round(danger * 1.5), 'demoStep4'], [Math.round(danger * 1.6), 'demoStep5'], [Math.round(critical * 1.25), 'demoStep6'],
+  ];
+  useEffect(() => {
+    if (demo == null) return;
+    setPpm(DEMO[demo][0]);
+    send(DEMO[demo][0]);
+    const id = setTimeout(() => {
+      if (demo + 1 < DEMO.length) setDemo(demo + 1); else { setDemo(null); setDemoDone(true); }
+    }, 4500);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo, deviceId]);
+
   const presets: [string, number][] = [
     [t('presetSafe'), 10], [t('presetWarn'), 60], [t('presetDanger'), 150], [t('presetCritical'), 250],
   ];
@@ -36,6 +54,15 @@ export default function SimulatorPanel({ rooms, config }: { rooms: Room[]; confi
     <details className="card sim" open>
       <summary><FlaskConical size={16} /> {t('simulator')} <SimChip /></summary>
       <p className="muted">{t('simNote')}</p>
+      <div className="demo-bar">
+        <div>
+          <b><Clapperboard size={15} /> {t('demoTitle')}</b>
+          <small>{demo != null ? <><i className="rec" />{t(DEMO[demo][1])} · {DEMO[demo][0]} {t('ppm')}</> : demoDone ? t('demoDone') : t('demoHint')}</small>
+        </div>
+        {demo == null
+          ? <button className="btn" onClick={() => { setAuto(false); setDemoDone(false); setDemo(0); }}><Play size={15} /> {t('demoRun')}</button>
+          : <button className="btn btn-ghost" onClick={() => setDemo(null)}><Square size={14} /> {t('demoStop')}</button>}
+      </div>
       <div className="sim-row">
         <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)} aria-label="Room">
           {rooms.map((r) => <option key={r.deviceId} value={r.deviceId}>{r.name} ({r.deviceId})</option>)}

@@ -1,5 +1,5 @@
 import { NavLink, Route, Routes } from 'react-router-dom';
-import { Camera, LayoutDashboard, Users, Bell, Flame } from 'lucide-react';
+import { Camera, LayoutDashboard, Users, Flame } from 'lucide-react';
 import { LangProvider, useLang } from './i18n';
 import { SoundProvider } from './sound';
 import { USE_MOCK } from './api';
@@ -35,7 +35,6 @@ function Shell() {
             <button className="btn btn-ghost" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} aria-label="Language">
               {lang === 'en' ? 'हिंदी' : 'English'}
             </button>
-            <span className="icon-btn" aria-hidden><Bell size={18} /></span>
           </div>
         </header>
         <main>

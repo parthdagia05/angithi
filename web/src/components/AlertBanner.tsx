@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { Siren, Volume2, BellRing } from 'lucide-react';
+import { Siren, Volume2, BellRing, ShieldCheck } from 'lucide-react';
 import type { Alert, Config } from '../types';
 import { useLang } from '../i18n';
 import { useSound } from '../sound';
 import { api } from '../api';
+import { Stepper } from './Timeline';
 
-export default function AlertBanner({ alert, onAck }: { alert: Alert; config?: Config; onAck: () => void }) {
+/** The incident card: what is happening, how far the escalation has got, and the one button that stops it. */
+export default function AlertBanner({ alert, config, onAck }: { alert: Alert; config?: Config; onAck: () => void }) {
   const { t } = useLang();
   const sound = useSound();
   const played = useRef<string | null>(null);
@@ -25,23 +27,27 @@ export default function AlertBanner({ alert, onAck }: { alert: Alert; config?: C
   };
 
   return (
-    <section className="banner" role="alert">
-      <div className="banner-main">
-        <Siren size={30} aria-hidden className="pulse-icon" />
-        <div>
-          <strong>{t('alertTitle')} · {alert.roomName}</strong>
-          <p>{t('alertText')} · {alert.peakCoPpm == null ? t('viaPhoto') : `${t('peak')} ${Math.round(alert.peakCoPpm)} ${t('ppm')}`}</p>
-          <p className="hi">{t('hindiWarning')}</p>
+    <section className="incident" role="alert">
+      <div className="incident-head">
+        <div className="incident-title">
+          <Siren size={28} aria-hidden className="pulse-icon" />
+          <div>
+            <small>{t('incidentTitle')}</small>
+            <strong>{alert.roomName}</strong>
+            <span>{alert.peakCoPpm == null ? t('viaPhoto') : `${t('alertText')} · ${t('peak')} ${Math.round(alert.peakCoPpm)} ${t('ppm')}`}</span>
+          </div>
+        </div>
+        <div className="banner-actions">
+          {!sound.enabled ? (
+            <button className="btn btn-ghost" onClick={sound.enable}><BellRing size={16} /> {t('enableSound')}</button>
+          ) : (
+            <button className="btn btn-ghost" onClick={() => sound.play(alert.audioUrl, t('hindiWarning'))}><Volume2 size={16} /> {t('playHindi')}</button>
+          )}
+          <button className="btn btn-safe" onClick={ack}><ShieldCheck size={17} /> {t('imSafe')}</button>
         </div>
       </div>
-      <div className="banner-actions">
-        {!sound.enabled ? (
-          <button className="btn btn-ghost" onClick={sound.enable}><BellRing size={16} /> {t('enableSound')}</button>
-        ) : (
-          <button className="btn btn-ghost" onClick={() => sound.play(alert.audioUrl)}><Volume2 size={16} /> {t('playHindi')}</button>
-        )}
-        <button className="btn btn-safe" onClick={ack}>{t('imSafe')}</button>
-      </div>
+      {config && <Stepper alert={alert} config={config} />}
+      <p className="hi incident-hi">{t('hindiWarning')}</p>
     </section>
   );
 }
