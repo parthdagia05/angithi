@@ -92,7 +92,7 @@ This gives **approximate, relative** ppm. Tell the team the numbers are indicati
 Ask the backend teammate for AWS console access (IAM user with `AWSIoTFullAccess` is enough for you), region **us-east-1**.
 
 1. **IoT Core → Manage → All devices → Things → Create thing** → name **`room-01`** → "Auto-generate a new certificate".
-2. Create/attach a **policy** `angithi-device-policy`:
+2. Attach the **policy** `angithi-wokwi-policy` to the certificate (it already exists in the account; it was created by hand, not by the SAM stack). Its contents:
    ```json
    {
      "Version": "2012-10-17",
