@@ -1,7 +1,7 @@
 # 03 · The Contract (single source of truth)
 
 > Everyone codes against this file. If you need to change anything here, **stop, tell the team, edit this file in its own commit, then change code**. Never let code and contract drift.
-> Contract version: **v1.0** (bump the minor version on every change and list it in the changelog at the bottom).
+> Contract version: **v1.1** (bump the minor version on every change and list it in the changelog at the bottom).
 
 ---
 
@@ -216,7 +216,10 @@ Open: {APP_URL}/family?alert={alertId}
 | `TABLE_READINGS`, `TABLE_ROOMS`, `TABLE_ALERTS` | Lambdas | `angithi-readings` … |
 | `BUCKET_MEDIA` | Lambdas | `angithi-media-<acct>-us-east-1` |
 | `STATE_MACHINE_ARN` | ingest/analyze Lambdas | from stack |
-| `BEDROCK_MODEL_ID` | analyze Lambda | set from the Bedrock console (inference profile id) |
+| `AI_PROVIDER` | analyze Lambda | `bedrock` (default in the contract) or `gemini` (fallback when the AWS account has no Bedrock access) |
+| `BEDROCK_MODEL_ID` | analyze Lambda | set from the Bedrock console (inference profile id). Used when `AI_PROVIDER=bedrock` |
+| `GEMINI_MODEL` | analyze Lambda | e.g. `gemini-2.5-flash`. Used when `AI_PROVIDER=gemini` |
+| `GEMINI_API_KEY` | analyze Lambda | **never an env var or in git**: SSM SecureString `/angithi/gemini_key`, read at runtime |
 | `POLLY_VOICE` / `POLLY_ENGINE` | alert + analyze | `Kajal` / `neural` |
 | `NOTIFY_CHANNELS`, `NOTIFY_ENABLED` | notify | `telegram,email` / `true` |
 | `TELEGRAM_BOT_TOKEN` | notify | SSM parameter `/angithi/telegram_token` |
@@ -227,3 +230,5 @@ Open: {APP_URL}/family?alert={alertId}
 
 ## 7. Changelog
 - v1.0 initial contract.
+- v1.1 photo analysis may use Gemini instead of Bedrock via `AI_PROVIDER` (+ `GEMINI_MODEL`, SSM `/angithi/gemini_key`). Reason: the new
+  AWS account returns `Operation not allowed` for all Bedrock models (free plan). The REST response of `/analyze-photo` is unchanged.
