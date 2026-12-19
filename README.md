@@ -29,6 +29,16 @@
 ## Layout
 `infra/` SAM template · `backend/` Lambdas + shared modules · `web/` React app · `firmware/` ESP32 · `tools/` simulator, seed, reset, PDF build · `docs/` · `prompts/`
 
+## Mechanical Design & 3D CAD
+The Horizon Pebble is the wall-mounted enclosure concept for Angithi: a soft rounded-square pebble with a brushed-bronze bezel, a flush circular OLED, an emerald LED status arc and a 120-slot perimeter louver channel so room air can reach the CO sensor. It is modelled as a parametric Autodesk Fusion 360 assembly (14 components, 35 solid bodies) with a twist-lock wall plate. This is a mechanical CAD concept: not safety-certified, not production-ready, and airflow and sensor placement are not experimentally validated.
+
+<p align="center"><img src="CAD/Views/Isometric/ANGITHI_isometric_front34.png" alt="Horizon Pebble isometric view" width="420"> <img src="CAD/Views/Exploded/ANGITHI_exploded.png" alt="Horizon Pebble exploded assembly" width="520"></p>
+
+- Full documentation: [`CAD/README.md`](CAD/README.md)
+- Complete STEP assembly: [`CAD/STEP/Assembly/ANGITHI_Horizon_Pebble_Assembly.step`](CAD/STEP/Assembly/ANGITHI_Horizon_Pebble_Assembly.step)
+- Fusion 360 source: [`CAD/Fusion360/ANGITHI_Horizon_Pebble.f3d`](CAD/Fusion360/ANGITHI_Horizon_Pebble.f3d)
+- Assembly animation (exploded / reassembly, mechanical only): [`CAD/Animation/ANGITHI_Horizon_Pebble.avi`](CAD/Animation/ANGITHI_Horizon_Pebble.avi)
+
 ## Quick commands
 ```bash
 python tools/simulator/sim.py --device room-02 --ppm 150 --via api --api $API   # fake danger reading
