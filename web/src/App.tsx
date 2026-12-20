@@ -1,5 +1,6 @@
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { Camera, House, LayoutGrid, Flame } from 'lucide-react';
+import { Camera, House, LayoutGrid, ShieldCheck } from 'lucide-react';
+import Logo from './components/Logo';
 import { LangProvider, useLang } from './i18n';
 import { SoundProvider } from './sound';
 import { USE_MOCK } from './api';
@@ -20,17 +21,26 @@ function Shell() {
   return (
     <div className="app">
       <nav className="rail" aria-label="Main">
-        <div className="logo" aria-hidden><Flame size={24} /></div>
-        {nav.map(({ to, icon: Icon, label, end }) => (
-          <NavLink key={to} to={to} end={end} className="rail-link" title={label}>
-            <Icon size={22} aria-hidden /><span>{label}</span>
-          </NavLink>
-        ))}
+        <div className="rail-brand">
+          <Logo size={46} />
+          <div className="rail-name"><b>Angithi</b><span className="hi">अंगीठी</span></div>
+        </div>
+        <div className="rail-links">
+          {nav.map(({ to, icon: Icon, label, end }) => (
+            <NavLink key={to} to={to} end={end} className="rail-link" title={label}>
+              <span className="rl-ic"><Icon size={20} aria-hidden /></span><span className="rl-tx">{label}</span>
+            </NavLink>
+          ))}
+        </div>
+        <div className="rail-foot">
+          <ShieldCheck size={18} aria-hidden />
+          <div><b>{t('railTitle')}</b><p>{t('notCertified')}</p></div>
+        </div>
       </nav>
       <div className={'main' + (isHome ? ' main-home' : '')}>
         <header className="top">
           <div>
-            <h1 className="brand">Angithi <small>{t('appTagline')}</small></h1>
+            <h1 className="brand"><Logo size={30} animated={false} /><span className="brand-name">Angithi</span><small>{t('appTagline')}</small></h1>
             <a className="disclaimer-link" href="#footer">{t('notCertified')}</a>
           </div>
           <div className="top-right">
