@@ -28,11 +28,11 @@ export function buildEvents(alerts: Alert[], t: ReturnType<typeof useLang>['t'])
   return out.sort((x, y) => y.at - x.at);
 }
 
-export default function Activity({ alerts }: { alerts: Alert[] }) {
+export default function Activity({ alerts, limit = 6 }: { alerts: Alert[]; limit?: number }) {
   const { t } = useLang();
   const age = useAge();
   const now = useNow(5000);
-  const events = buildEvents(alerts, t).slice(0, 6);
+  const events = buildEvents(alerts, t).slice(0, limit);
   if (!events.length) return <p className="muted">{t('noActivity')}</p>;
   return (
     <ul className="feed">

@@ -37,6 +37,12 @@ Stack: **React + Vite + TypeScript**, Tailwind (or plain CSS), Recharts for the 
 - Header shows "Angithi" + language toggle + link "Not a replacement for a certified CO alarm".
 - Footer disclaimer on every page.
 
+## v2: spatial Home (in progress)
+Three primary destinations only: **Home** `/`, **Rooms** `/rooms/:deviceId` (`/rooms` jumps to the room with an active alert, else the first), **Check my room** `/check`. `/family?alert=<id>` stays as the contextual incident page (the notification links point to it); the simulator opens as a sheet from Home.
+- Home draws an original isometric cutaway house in SVG (`web/src/components/House.tsx`). Room status drives light, tint and glow; clicking a room zooms the camera into it, then opens `/rooms/<id>`: the same drawing, close up (`RoomView.tsx`), with CO gauge, device health, a live graph (15 min / 1 h / 6 h) and that room's timeline. Simulated data is drawn dashed.
+- `web/src/houseLayout.ts` maps drawn rooms to `deviceId`s. A drawn room with no matching device shows "No sensor connected" and never a reading. `sensor` positions are optional and unset: nothing is drawn until a real position is configured.
+- Presentation only: no API or contract change.
+
 ## Build/deploy
 ```
 cd web && npm i && cp .env.example .env.local   # set VITE_API_BASE
