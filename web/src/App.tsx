@@ -1,18 +1,21 @@
-import { NavLink, Route, Routes } from 'react-router-dom';
-import { Camera, LayoutDashboard, Users, Flame } from 'lucide-react';
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Camera, House, LayoutGrid, Flame } from 'lucide-react';
 import { LangProvider, useLang } from './i18n';
 import { SoundProvider } from './sound';
 import { USE_MOCK } from './api';
-import Dashboard from './pages/Dashboard';
+import Home from './pages/Home';
+import Rooms from './pages/Rooms';
 import Check from './pages/Check';
 import Family from './pages/Family';
 
 function Shell() {
   const { t, lang, setLang } = useLang();
+  const isHome = useLocation().pathname === '/';
+  // Exactly three destinations. Incidents (/family) and the simulator are reached from inside them.
   const nav = [
-    { to: '/', icon: Camera, label: t('navCheck'), end: true },
-    { to: '/dashboard', icon: LayoutDashboard, label: t('navDashboard') },
-    { to: '/family', icon: Users, label: t('navFamily') },
+    { to: '/', icon: House, label: t('navHome'), end: true },
+    { to: '/rooms', icon: LayoutGrid, label: t('navRooms'), end: false },
+    { to: '/check', icon: Camera, label: t('navCheck'), end: false },
   ];
   return (
     <div className="app">
@@ -24,10 +27,10 @@ function Shell() {
           </NavLink>
         ))}
       </nav>
-      <div className="main">
+      <div className={'main' + (isHome ? ' main-home' : '')}>
         <header className="top">
           <div>
-            <h1 className="brand">Ember Watch <small>{t('appTagline')}</small></h1>
+            <h1 className="brand">Angithi <small>{t('appTagline')}</small></h1>
             <a className="disclaimer-link" href="#footer">{t('notCertified')}</a>
           </div>
           <div className="top-right">
@@ -39,8 +42,10 @@ function Shell() {
         </header>
         <main>
           <Routes>
-            <Route path="/" element={<Check />} />
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/" element={<Home />} />
+            <Route path="/rooms" element={<Rooms />} />
+            <Route path="/rooms/:id" element={<Rooms />} />
+            <Route path="/check" element={<Check />} />
             <Route path="/family" element={<Family />} />
           </Routes>
         </main>

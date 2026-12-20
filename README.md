@@ -4,10 +4,12 @@
 > Built for WinterHack on AWS. **An early-warning aid, not a replacement for a certified CO alarm.**
 
 ## Try it in 30 seconds (for judges)
-1. Open the app URL on your phone: *(add Amplify URL)*
+1. Open the app: https://main.d3qmmzhajwrl7l.amplifyapp.com (works on a phone, no login)
 2. **Check my room** → upload any room photo → press ▶ for the Hindi advice.
-3. **Dashboard → Simulator** → tap **Danger 150** → watch the badge go red and the alert escalate.
+3. **Rooms → Simulator** → tap **Danger 150** → watch the room turn red and the alert escalate. Simulated data is always labelled SIMULATED.
 4. **Family** → press **I'm safe**.
+
+Escalation steps 2 and 3 send Telegram / email alerts only to allow-listed contacts, and only when `NOTIFY_ENABLED=true`. With it off, the steps are still recorded and shown, never as sent.
 
 ## Start here (team)
 | Read | File |
