@@ -172,6 +172,16 @@ const en = {
   how2: 'We spot risk factors',
   how3: 'Hear advice in Hindi',
   howNote: 'Looks for risk factors only. It never measures CO.',
+  camBtn: 'Take photo',
+  uploadBtn: 'Upload photo',
+  dropHint: 'or drop a photo here',
+  checkEyebrow: 'AI photo check',
+  stepsTitle: 'How it works',
+  railTitle: 'Safety note',
+  another: 'Choose another photo',
+  scanning: 'Scanning the room…',
+  hazardsFound: 'Risk factors spotted',
+  hindiAdvice: 'Advice in Hindi',
 };
 export type Key = keyof typeof en;
 
@@ -350,6 +360,16 @@ const hi: Record<Key, string> = {
   how2: 'हम जोखिम ढूँढते हैं',
   how3: 'हिंदी में सलाह सुनें',
   howNote: 'सिर्फ़ जोखिम के कारण देखता है। CO नहीं मापता।',
+  camBtn: 'फ़ोटो लें',
+  uploadBtn: 'फ़ोटो अपलोड करें',
+  dropHint: 'या फ़ोटो यहाँ छोड़ें',
+  checkEyebrow: 'AI फ़ोटो जाँच',
+  stepsTitle: 'यह कैसे काम करता है',
+  railTitle: 'सुरक्षा सूचना',
+  another: 'दूसरी फ़ोटो चुनें',
+  scanning: 'कमरे की जाँच हो रही है…',
+  hazardsFound: 'जोखिम के कारण',
+  hindiAdvice: 'हिंदी में सलाह',
 };
 
 export type Lang = 'en' | 'hi';
