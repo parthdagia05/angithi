@@ -13,6 +13,7 @@ Parameters:
   ThDanger: {Type: Number, Default: 100}
   ThCritical: {Type: Number, Default: 200}
   NotifyChannels: {Type: String, Default: 'telegram,email'}
+  EmailProvider: {Type: String, Default: sns, AllowedValues: [sns, smtp]}
   AppUrl: {Type: String, Default: ''}
   AiProvider:
     Type: String
@@ -46,6 +47,7 @@ Globals:
         POLLY_VOICE: Kajal
         POLLY_ENGINE: neural
         NOTIFY_CHANNELS: !Ref NotifyChannels
+        EMAIL_PROVIDER: !Ref EmailProvider
         APP_URL: !Ref AppUrl
         BEDROCK_MODEL_ID: !Ref BedrockModelId
         AI_PROVIDER: !Ref AiProvider
@@ -299,6 +301,7 @@ Resources:
             - {Effect: Allow, Action: dynamodb:GetItem, Resource: !GetAtt RoomsTable.Arn}
             - {Effect: Allow, Action: sns:Publish, Resource: !Ref EmailTopic}
             - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/angithi/telegram_token'}
+            - {Effect: Allow, Action: ssm:GetParameter, Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/angithi/smtp'}
         # Direct-to-phone SMS cannot be resource-scoped by AWS (no ARN for a phone number).
         - Version: '2012-10-17'
           Statement:
